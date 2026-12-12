@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://security.teloa.ai/agent-baseline-assessor/?lang=en"><img src="03-tool/assets/brand/readme-hero.en.png" width="100%" alt="Teloa AI Security · Enterprise Agent Identity and Authorization Security Baseline"></a>
+  <a href="https://teloa.dev/security/agent-baseline-assessor/?lang=en"><img src="03-tool/assets/brand/readme-hero.en.png" width="100%" alt="Teloa AI Security · Enterprise Agent Identity and Authorization Security Baseline"></a>
 </p>
 
 # Enterprise Agent Identity and Authorization Security Baseline
@@ -8,7 +8,7 @@ An enterprise agent identity and authorization security baseline and self-assess
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md)
 
-[Website](https://www.teloa.ai/en/) · [Docs](https://docs.teloa.ai/en/) · [Marketplace](https://market.teloa.ai/en/) · [AI Security](https://security.teloa.ai/?lang=en) · [Blog](https://www.teloa.ai/en/blog/) · [Security reports](https://security.teloa.ai/report/?lang=en)
+[Website](https://teloa.dev/en/) · [Docs](https://teloa.dev/docs/en/) · [Marketplace](https://teloa.dev/market/en/) · [AI Security](https://teloa.dev/security/?lang=en) · [Blog](https://teloa.dev/en/blog/) · [Security reports](https://teloa.dev/security/report/?lang=en)
 
 ![Version v1.0](https://img.shields.io/badge/version-v1.0-2a78d6) ![240 requirements](https://img.shields.io/badge/requirements-240-2a78d6) ![7 languages](https://img.shields.io/badge/languages-7-2a78d6) ![Standard license CC BY 4.0](https://img.shields.io/badge/standard-CC%20BY%204.0-555) ![Code license Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-555)
 
@@ -91,7 +91,7 @@ When a platform lacks a capability (for example, it does not support MCP), the c
 This is an independent, self-hostable project. The instance on Teloa AI Security is a public demo; the tool and architecture gallery do not depend on the portal's navigation, layout, or services.
 
 - **Read the standard**: [01-standard/en/baseline-v1.0.md](01-standard/en/baseline-v1.0.md)
-- **Assess online**: open the [public demo](https://security.teloa.ai/agent-baseline-assessor/?lang=en) hosted by Teloa AI Security on Cloudflare Pages. First visits default to English; switch languages in the top-right corner.
+- **Assess online**: open the [public demo](https://teloa.dev/security/agent-baseline-assessor/?lang=en) hosted by Teloa AI Security on Cloudflare Pages. First visits default to English; switch languages in the top-right corner.
 - **Assess offline**: download the repository and open `03-tool/index.html`. It works the same as the online version and needs no network.
 - **Use Excel**: fill in [`03-tool/offline/baseline-assessment.xlsx`](03-tool/offline/baseline-assessment.xlsx) (English), or download a blank form in your language from the tool's **Data** page. The workbook includes summary formulas and a gap list, and can be imported back into the tool.
 - **Self-host**: the tool is plain static files and ships with a hardened nginx configuration and a Dockerfile. See the [usage guide](02-usage/en/usage.md).
@@ -118,7 +118,7 @@ This is an independent, self-hostable project. The instance on Teloa AI Security
 | [Usage guide](02-usage/en/usage.md) | Online, offline and self-hosted use; scoring rules; publishing to GitHub Pages or Cloudflare Pages |
 | [Tool guide](03-tool/docs/en.md) | Layout, commands, updating the tool after a revision of the standard, maintaining translations |
 | [Design rationale](04-design/en/design-rationale.md) | Security questions from Teloa development, design trade-offs, requirement mappings, and verification methods |
-| [Agent Security Baseline Architecture](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=en) | Technology stack · Platform reference architecture · PNG / SVG / Mermaid |
+| [Agent Security Baseline Architecture](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=en) | Technology stack · Platform reference architecture · PNG / SVG / Mermaid |
 | [Glossary](03-tool/i18n/glossary.md) | Terminology across the seven languages |
 | [Changelog](CHANGELOG.md) | Changes by version |
 

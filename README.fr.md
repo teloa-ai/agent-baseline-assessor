@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://security.teloa.ai/agent-baseline-assessor/?lang=fr"><img src="03-tool/assets/brand/readme-hero.fr.png" width="100%" alt="Teloa AI Security · Référentiel de sécurité de l'identité et de l'autorisation des agents d'entreprise"></a>
+  <a href="https://teloa.dev/security/agent-baseline-assessor/?lang=fr"><img src="03-tool/assets/brand/readme-hero.fr.png" width="100%" alt="Teloa AI Security · Référentiel de sécurité de l'identité et de l'autorisation des agents d'entreprise"></a>
 </p>
 
 # Référentiel de sécurité de l'identité et de l'autorisation des agents d'entreprise
@@ -8,7 +8,7 @@ Un référentiel de sécurité ouvert et un outil d'auto-évaluation issus du d�
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · **Français** · [Español](README.es.md)
 
-[Site officiel](https://www.teloa.ai/en/) · [Documentation](https://docs.teloa.ai/en/) · [Marketplace](https://market.teloa.ai/en/) · [Sécurité IA](https://security.teloa.ai/?lang=en) · [Blog](https://www.teloa.ai/en/blog/) · [Signalement de sécurité](https://security.teloa.ai/report/?lang=en)
+[Site officiel](https://teloa.dev/en/) · [Documentation](https://teloa.dev/docs/en/) · [Marketplace](https://teloa.dev/market/en/) · [Sécurité IA](https://teloa.dev/security/?lang=en) · [Blog](https://teloa.dev/en/blog/) · [Signalement de sécurité](https://teloa.dev/security/report/?lang=en)
 
 ![Version v1.0](https://img.shields.io/badge/version-v1.0-2a78d6) ![240 exigences](https://img.shields.io/badge/requirements-240-2a78d6) ![7 langues](https://img.shields.io/badge/languages-7-2a78d6) ![Licence du référentiel CC BY 4.0](https://img.shields.io/badge/standard-CC%20BY%204.0-555) ![Licence du code Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-555)
 
@@ -91,7 +91,7 @@ Lorsqu'une plateforme ne dispose pas d'une capacité (par exemple, si elle ne pr
 Ce projet est indépendant et peut être auto-hébergé. L’instance sur Teloa AI Security est une démonstration publique ; l’outil et la galerie d’architecture ne dépendent ni de la navigation, ni de la mise en page, ni des services du portail.
 
 - **Lire le référentiel** : [01-standard/fr/baseline-v1.0.md](01-standard/fr/baseline-v1.0.md)
-- **Évaluer en ligne** : ouvrir la [démonstration publique](https://security.teloa.ai/agent-baseline-assessor/?lang=fr) hébergée par Teloa AI Security sur Cloudflare Pages ; la langue se change en haut à droite.
+- **Évaluer en ligne** : ouvrir la [démonstration publique](https://teloa.dev/security/agent-baseline-assessor/?lang=fr) hébergée par Teloa AI Security sur Cloudflare Pages ; la langue se change en haut à droite.
 - **Évaluer hors ligne** : télécharger le dépôt et ouvrir `03-tool/index.html`. Les fonctionnalités sont identiques à celles de la version en ligne et aucune connexion réseau n'est nécessaire.
 - **Utiliser Excel** : remplir [`03-tool/offline/baseline-assessment.xlsx`](03-tool/offline/baseline-assessment.xlsx) (en anglais), ou télécharger une grille vierge en français depuis la page **Données** de l'outil, avec le bouton « Télécharger la grille d'évaluation vierge ». Le classeur comporte des formules de synthèse et une liste des écarts, et peut être réimporté dans l'outil.
 - **Déploiement privé** : l'outil se compose uniquement de fichiers statiques et est fourni avec une configuration nginx durcie et un Dockerfile. Voir le [mode d'emploi](02-usage/fr/usage.md).
@@ -118,7 +118,7 @@ Ce projet est indépendant et peut être auto-hébergé. L’instance sur Teloa 
 | [Mode d'emploi](02-usage/fr/usage.md) | Utilisation en ligne, hors ligne et en déploiement privé ; règles de notation ; publication sur GitHub Pages ou Cloudflare Pages |
 | [Notes sur l'outil](03-tool/docs/fr.md) | Structure, commandes, mise à jour de l'outil après une révision du référentiel, maintenance des traductions |
 | [Choix de conception (en anglais)](04-design/en/design-rationale.md) | Questions de sécurité issues de Teloa, compromis, correspondances et vérification |
-| [Architecture de la baseline de sécurité des agents](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=fr) | Pile technologique · Architecture de référence · PNG / SVG / Mermaid |
+| [Architecture de la baseline de sécurité des agents](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=fr) | Pile technologique · Architecture de référence · PNG / SVG / Mermaid |
 | [Glossaire](03-tool/i18n/glossary.md) | Terminologie dans les sept langues |
 | [Journal des modifications](CHANGELOG.md) | Modifications par version (en chinois et en anglais) |
 

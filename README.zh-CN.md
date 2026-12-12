@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://security.teloa.ai/agent-baseline-assessor/?lang=zh-CN"><img src="03-tool/assets/brand/readme-hero.zh-CN.png" width="100%" alt="Teloa AI Security · 企业智能体身份与授权安全基线"></a>
+  <a href="https://teloa.dev/security/agent-baseline-assessor/?lang=zh-CN"><img src="03-tool/assets/brand/readme-hero.zh-CN.png" width="100%" alt="Teloa AI Security · 企业智能体身份与授权安全基线"></a>
 </p>
 
 # 企业智能体身份与授权安全基线
@@ -8,7 +8,7 @@
 
 [English](README.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md)
 
-[官网](https://www.teloa.ai/) · [文档](https://docs.teloa.ai/) · [资源市场](https://market.teloa.ai/) · [AI 安全研究](https://security.teloa.ai/?lang=zh-CN) · [博客](https://www.teloa.ai/blog/) · [安全报告](https://security.teloa.ai/report/?lang=zh-CN)
+[官网](https://teloa.dev/) · [文档](https://teloa.dev/docs/) · [资源市场](https://teloa.dev/market/) · [AI 安全研究](https://teloa.dev/security/?lang=zh-CN) · [博客](https://teloa.dev/blog/) · [安全报告](https://teloa.dev/security/report/?lang=zh-CN)
 
 ![版本 v1.0](https://img.shields.io/badge/version-v1.0-2a78d6) ![要求 240 条](https://img.shields.io/badge/requirements-240-2a78d6) ![语言 7 种](https://img.shields.io/badge/languages-7-2a78d6) ![标准许可 CC BY 4.0](https://img.shields.io/badge/standard-CC%20BY%204.0-555) ![代码许可 Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-555)
 
@@ -91,7 +91,7 @@ V1 至 V7 按一次智能体行为的发生顺序排列，V8 至 V10 覆盖跨�
 本基线是可独立部署的开源项目。Teloa AI Security 上的实例仅作为公共演示；工具和架构图册不依赖安全门户的导航、页面框架或服务。
 
 - **阅读基线**：[01-standard/zh-CN/baseline-v1.0.md](01-standard/zh-CN/baseline-v1.0.md)
-- **在线自评**：打开 Teloa AI Security 通过 Cloudflare Pages 托管的[公共演示](https://security.teloa.ai/agent-baseline-assessor/?lang=zh-CN)。项目首次访问默认英文；此链接直接打开中文，右上角可切换语言。
+- **在线自评**：打开 Teloa AI Security 通过 Cloudflare Pages 托管的[公共演示](https://teloa.dev/security/agent-baseline-assessor/?lang=zh-CN)。项目首次访问默认英文；此链接直接打开中文，右上角可切换语言。
 - **离线自评**：下载仓库后双击 `03-tool/index.html`，功能与在线版相同，不需要联网。
 - **用 Excel 填写**：使用 [`03-tool/offline/baseline-assessment.zh-CN.xlsx`](03-tool/offline/baseline-assessment.zh-CN.xlsx)，表内带汇总公式和差距清单，填完可导回网页。
 - **私有化部署**：工具是纯静态文件，附带 nginx 安全配置和 Dockerfile，步骤见[使用方法](02-usage/zh-CN/usage.md)。
@@ -118,7 +118,7 @@ V1 至 V7 按一次智能体行为的发生顺序排列，V8 至 V10 覆盖跨�
 | [使用方法](02-usage/zh-CN/usage.md) | 在线、离线、私有化三种用法，评分规则，发布到 GitHub Pages 或 Cloudflare Pages |
 | [工具说明](03-tool/docs/zh-CN.md) | 目录结构、常用命令、基线修订后的更新流程、多语言维护 |
 | [设计思考](04-design/zh-CN/design-rationale.md) | Teloa 开发中的代表性安全问题、设计取舍、要求映射与核验方法 |
-| [智能体安全基线架构图](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=zh-CN) | 技术栈分层 · 平台参考架构 · PNG / SVG / Mermaid |
+| [智能体安全基线架构图](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=zh-CN) | 技术栈分层 · 平台参考架构 · PNG / SVG / Mermaid |
 | [术语表](03-tool/i18n/glossary.md) | 七种语言的术语对照 |
 | [变更记录](CHANGELOG.md) | 各版本的变更 |
 
