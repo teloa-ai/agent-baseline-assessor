@@ -3,6 +3,7 @@
    GitHub Pages、Cloudflare Pages 与私有化静态托管共用这份清单，避免各环境遗漏文件或打入 README 专用大图。
    用法：npm run build:site [输出目录] */
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -69,6 +70,16 @@ function buildSite(outDir) {
   if (fs.existsSync(examples)) {
     copyTree(examples, path.join(target, 'examples'));
   }
+
+  // 给构建产物的 index.html 静态资源加内容哈希查询参数，避免 CDN / 浏览器强缓存旧版 CSS/JS
+  const idxPath = path.join(target, 'index.html');
+  const idxHtml = fs.readFileSync(idxPath, 'utf8').replace(/(href|src)="((?:assets|data)\/[^"?]+\.(?:css|js))"/g, (m, attr, rel) => {
+    const f = path.join(target, rel);
+    if (!fs.existsSync(f)) return m;
+    const h = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
+    return `${attr}="${rel}?v=${h}"`;
+  });
+  fs.writeFileSync(idxPath, idxHtml);
 
   return statsOf(target);
 }
