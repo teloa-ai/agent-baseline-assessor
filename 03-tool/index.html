@@ -7,27 +7,33 @@
 <meta name="referrer" content="no-referrer">
 <meta name="author" content="Teloa AI Security">
 <title data-i18n="智能体安全基线自评">Agent Security Baseline Assessment</title>
-<link rel="icon" type="image/png" href="assets/brand/teloa-avatar.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%3E%3Crect%20width%3D%22256%22%20height%3D%22256%22%20rx%3D%2258%22%20fill%3D%22%230485f7%22%2F%3E%3Cg%20transform%3D%22translate%2836%2C36%29%20scale%280.72%29%22%3E%3Cpath%20fill%3D%22%23ffffff%22%20fill-rule%3D%22evenodd%22%20d%3D%22M%20136%20240%20C%2066%20240%2017%20198%2017%20144%20C%2017%20102%2045%2083%2070%2072%20C%2086%2064%2086%2048%2069%2047%20C%2056%2046%2046%2050%2039%2055%20C%2033%2059%2027%2055%2031%2047%20C%2043%2022%2073%2015%20102%2015%20C%20138%2015%20158%2042%20152%2078%20C%20147%20110%20115%20136%2086%20164%20C%2071%20180%2066%20201%2078%20219%20C%2080%20194%2099%20173%20126%20151%20C%20152%20129%20169%20109%20173%2082%20C%20175%2068%20176%2055%20179%2048%20C%20181%2044%20185%2044%20188%2048%20C%20194%2054%20197%2060%20199%2066%20C%20212%2066%20222%2071%20231%2072%20C%20238%2072%20241%2079%20237%2087%20C%20233%2094%20228%2098%20224%20105%20C%20220%20120%20205%20130%20188%20134%20C%20178%20136%20177%20152%20188%20155%20C%20196%20157%20203%20147%20211%20144%20C%20218%20142%20222%20149%20218%20158%20C%20212%20170%20197%20176%20181%20179%20C%20187%20195%20182%20210%20170%20222%20C%20180%20221%20190%20224%20193%20230%20C%20197%20236%20192%20240%20180%20240%20Z%20M%20199.1%2088.4%20C%20200.5%2080.3%20212.0%2075.2%20218.9%2079.6%20C%20217.5%2087.7%20206.0%2092.8%20199.1%2088.4%20Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
 <header class="app-bar">
   <div class="bar-in">
     <a class="brand" href="#matrix" aria-label="Agent Security Baseline Self-Assessment, back to the coverage matrix" data-i18n-attr="aria-label" data-i18n-source-aria-label="智能体安全基线自评，回到覆盖矩阵">
-      <img class="mark" src="assets/brand/teloa-avatar.png" width="32" height="32" alt="" aria-hidden="true">
+      <svg class="mark-svg" viewBox="0 0 256 256" width="32" height="32" aria-hidden="true">
+        <rect width="256" height="256" rx="58" fill="#0485f7"/>
+        <g transform="translate(36,36) scale(0.72)">
+          <path fill="#ffffff" fill-rule="evenodd" d="M 136 240 C 66 240 17 198 17 144 C 17 102 45 83 70 72 C 86 64 86 48 69 47 C 56 46 46 50 39 55 C 33 59 27 55 31 47 C 43 22 73 15 102 15 C 138 15 158 42 152 78 C 147 110 115 136 86 164 C 71 180 66 201 78 219 C 80 194 99 173 126 151 C 152 129 169 109 173 82 C 175 68 176 55 179 48 C 181 44 185 44 188 48 C 194 54 197 60 199 66 C 212 66 222 71 231 72 C 238 72 241 79 237 87 C 233 94 228 98 224 105 C 220 120 205 130 188 134 C 178 136 177 152 188 155 C 196 157 203 147 211 144 C 218 142 222 149 218 158 C 212 170 197 176 181 179 C 187 195 182 210 170 222 C 180 221 190 224 193 230 C 197 236 192 240 180 240 Z M 199.1 88.4 C 200.5 80.3 212.0 75.2 218.9 79.6 C 217.5 87.7 206.0 92.8 199.1 88.4 Z"/>
+        </g>
+      </svg>
       <span class="name" data-i18n="智能体安全基线自评">Agent Security Baseline Assessment</span><span class="ver" id="ver"></span>
     </a>
     <nav class="tabs" aria-label="Pages" data-i18n-attr="aria-label" data-i18n-source-aria-label="页面">
-      <a href="#matrix" data-i18n="覆盖矩阵">Coverage Matrix</a>
-      <a href="#items" data-i18n="逐条评估">Requirements</a>
-      <a href="#results" data-i18n="评估报告">Assessment Report</a>
-      <a href="#data" data-i18n="数据">Data</a>
-      <a href="#about" data-i18n="说明">About</a>
+      <a href="#matrix"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect class="ti-p" x="3" y="3" width="8.2" height="9.8" rx="2.6"/><rect class="ti-s" x="12.8" y="3" width="8.2" height="6.2" rx="2.3"/><rect class="ti-s" x="3" y="14.8" width="8.2" height="6.2" rx="2.3"/><rect class="ti-p" x="12.8" y="11.2" width="8.2" height="9.8" rx="2.6"/></svg><span data-i18n="覆盖矩阵">Coverage Matrix</span></a>
+      <a href="#items"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path class="ti-p" fill-rule="evenodd" clip-rule="evenodd" d="M6.8 3.5h10.4a3.3 3.3 0 0 1 3.3 3.3v10.4a3.3 3.3 0 0 1-3.3 3.3H6.8a3.3 3.3 0 0 1-3.3-3.3V6.8a3.3 3.3 0 0 1 3.3-3.3Zm8.9 5.6a1 1 0 0 0-1.4.04l-3.4 3.55-1.35-1.35a1 1 0 1 0-1.42 1.42l2.1 2.1a1 1 0 0 0 1.44-.03l4.1-4.3a1 1 0 0 0-.07-1.43Z"/></svg><span data-i18n="逐条评估">Requirements</span></a>
+      <a href="#results"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path class="ti-s" d="M3.2 13.2a1.6 1.6 0 0 1 1.1-1.52l2.6-.88a1.2 1.2 0 0 1 1.6 1.13V19a1.5 1.5 0 0 1-1.5 1.5H4.7A1.5 1.5 0 0 1 3.2 19v-5.8Z"/><path class="ti-p" d="M9.4 6.2a1.6 1.6 0 0 1 1.05-1.5l2.7-1a1.2 1.2 0 0 1 1.62 1.12V19a1.5 1.5 0 0 1-1.5 1.5h-2.37A1.5 1.5 0 0 1 9.4 19V6.2Z"/><path class="ti-s" d="M15.6 10.6a1.6 1.6 0 0 1 1.08-1.51l2.62-.89a1.2 1.2 0 0 1 1.6 1.13V19a1.5 1.5 0 0 1-1.5 1.5h-2.3A1.5 1.5 0 0 1 15.6 19v-8.4Z"/></svg><span data-i18n="评估报告">Assessment Report</span></a>
+      <a href="#data"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path class="ti-s" d="M3 6.8A2.8 2.8 0 0 1 5.8 4h3.5c.8 0 1.54.4 2 1.05l1.1 1.55c.35.48.9.76 1.5.76h4.3A2.8 2.8 0 0 1 21 10.16V11H3V6.8Z"/><path class="ti-p" fill-rule="evenodd" clip-rule="evenodd" d="M3 9.2h18v8a2.8 2.8 0 0 1-2.8 2.8H5.8A2.8 2.8 0 0 1 3 17.2v-8Zm6.2 4.6a.9.9 0 0 0 0 1.8h5.6a.9.9 0 0 0 0-1.8H9.2Z"/></svg><span data-i18n="数据">Data</span></a>
+      <a href="#about"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path class="ti-p" fill-rule="evenodd" clip-rule="evenodd" d="M12 2.5 4.4 5.5v5.6c0 5.1 3.2 8.9 7.6 10.4 4.4-1.5 7.6-5.3 7.6-10.4V5.5L12 2.5Zm3.7 7.1a1 1 0 0 1 .05 1.4l-4.2 4.4a1 1 0 0 1-1.45 0l-2-2.1a1 1 0 1 1 1.45-1.38l1.28 1.34 3.47-3.61a1 1 0 0 1 1.4-.05Z"/></svg><span data-i18n="说明">About</span></a>
     </nav>
     <div class="bar-right">
       <span class="who" id="who"></span>
       <div class="target"><span data-i18n="目标等级">Target Level</span><div class="seg" id="targetSeg" role="group" aria-label="Target Level" data-i18n-attr="aria-label" data-i18n-source-aria-label="目标等级"></div></div>
       <select class="lang-sel" id="langSel" aria-label="Language" data-i18n-attr="aria-label" data-i18n-source-aria-label="语言"></select>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Toggle theme" data-i18n-attr="aria-label" data-i18n-source-aria-label="切换主题"></button>
     </div>
   </div>
 </header>
@@ -44,16 +50,13 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <noscript><p style="padding:24px">This tool requires JavaScript. 本工具需要启用 JavaScript。</p></noscript>
 <script src="assets/i18n.js"></script>
-<script src="data/i18n.en.js"></script>
-<script src="data/i18n.ja.js"></script>
-<script src="data/i18n.ko.js"></script>
-<script src="data/i18n.de.js"></script>
-<script src="data/i18n.fr.js"></script>
-<script src="data/i18n.es.js"></script>
+<script src="assets/icons.js"></script>
 <script src="data/baseline.js"></script>
 <script src="assets/score.js"></script>
+<script src="assets/state.js"></script>
 <script src="assets/charts.js"></script>
 <script src="assets/workbook.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/motion.js"></script>
 </body>
 </html>

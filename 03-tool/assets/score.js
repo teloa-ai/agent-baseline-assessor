@@ -20,35 +20,56 @@
     return (it && it.status) || '';
   }
 
-  /* 达成等级：所有「最低等级 ≤ L」且适用的要求都已满足，才算达到 L。返回 0..3 */
+  function maxLevel(reqs) {
+    var m = 0;
+    for (var i = 0; i < reqs.length; i++) if (reqs[i].level > m) m = reqs[i].level;
+    return m;
+  }
+
+  /* 达成等级：返回 null（全部不适用或空集合）或 0..3。
+     达到 L 级需同时满足：
+     1. 存在最低等级 = L 且适用的要求（防止无 L1 小节未评时白嫖 L1，或无 L3 维度满足 L2 后白嫖 L3）；
+     2. 所有最低等级 ≤ L 且适用的要求均已满足。 */
   function achievedLevel(reqs, items) {
+    var maxApp = 0;
+    for (var j = 0; j < reqs.length; j++) {
+      if (statusOf(items, reqs[j].id) !== 'na' && reqs[j].level > maxApp) maxApp = reqs[j].level;
+    }
+    if (maxApp === 0) return null;
     var a = 0;
-    for (var L = 1; L <= 3; L++) {
-      var ok = true;
+    for (var L = 1; L <= maxApp; L++) {
+      var ok = true, appAtL = 0;
       for (var i = 0; i < reqs.length; i++) {
         var q = reqs[i];
         if (q.level > L) continue;
         var s = statusOf(items, q.id);
-        if (s !== 'met' && s !== 'na') { ok = false; break; }
+        if (s === 'na') continue;
+        if (q.level === L) appAtL++;
+        if (s !== 'met') { ok = false; break; }
       }
       if (!ok) break;
-      a = L;
+      if (appAtL > 0) a = L;
     }
     return a;
   }
 
   /* 一组要求在目标等级下的统计。满足率 = 已满足 ÷ 适用条目；未评估按未满足计 */
   function stats(reqs, items, target) {
-    var r = { total: reqs.length, inTarget: 0, applicable: 0, met: 0, partial: 0, unmet: 0, na: 0, none: 0, gap: 0, assessed: 0, rate: null, achieved: 0 };
+    var r = { total: reqs.length, inTarget: 0, applicable: 0, applicableAtTarget: 0, met: 0, metWithEvidence: 0, partial: 0, unmet: 0, na: 0, none: 0, gap: 0, l1Gap: 0, assessed: 0, rate: null, naRatio: 0, achieved: null, maxLevel: maxLevel(reqs), maxApplicableLevel: 0 };
     for (var i = 0; i < reqs.length; i++) {
-      var q = reqs[i], s = statusOf(items, q.id);
+      var q = reqs[i], it = items && items[q.id], s = (it && it.status) || '';
       if (s) r.assessed++;
+      if (s !== 'na' && q.level > r.maxApplicableLevel) r.maxApplicableLevel = q.level;
+      if (q.level === 1 && s !== 'met' && s !== 'na') r.l1Gap++;
       if (q.level > target) continue;
       r.inTarget++;
       if (s === 'na') { r.na++; continue; }
       r.applicable++;
-      if (s === 'met') r.met++;
-      else {
+      if (q.level === target) r.applicableAtTarget++;
+      if (s === 'met') {
+        r.met++;
+        if (it && typeof it.evidence === 'string' && it.evidence.trim()) r.metWithEvidence++;
+      } else {
         r.gap++;
         if (s === 'partial') r.partial++;
         else if (s === 'unmet') r.unmet++;
@@ -56,11 +77,12 @@
       }
     }
     r.rate = r.applicable ? r.met / r.applicable : null;
+    r.naRatio = r.inTarget ? r.na / r.inTarget : 0;
     r.achieved = achievedLevel(reqs, items);
     return r;
   }
 
-  function levelName(n) { return n > 0 ? 'L' + n : '未达 L1'; }
+  function levelName(n) { return n == null ? '—' : (n > 0 ? 'L' + n : '未达 L1'); }
 
   function groupBy(reqs, key) {
     var m = {};
@@ -68,5 +90,5 @@
     return m;
   }
 
-  return { STATUSES: STATUSES, LABEL: LABEL, CODE: CODE, statusOf: statusOf, achievedLevel: achievedLevel, stats: stats, levelName: levelName, groupBy: groupBy };
+  return { STATUSES: STATUSES, LABEL: LABEL, CODE: CODE, statusOf: statusOf, maxLevel: maxLevel, achievedLevel: achievedLevel, stats: stats, levelName: levelName, groupBy: groupBy };
 });

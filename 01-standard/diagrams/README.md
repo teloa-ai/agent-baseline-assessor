@@ -1,18 +1,18 @@
 # Architecture figures / 架构图
 
-[Online gallery](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/) · [HTML source](index.html)
+[Online gallery](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/) · [HTML source](index.html)
 
 The gallery defaults to English and supports seven languages. Open index.html in a local browser or use the online links below. Both figures retain the supplied layout and visual semantics.
 
 | Language | Gallery |
 | --- | --- |
-| English | [Open](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=en) |
-| 简体中文 | [打开](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=zh-CN) |
-| 日本語 | [開く](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=ja) |
-| 한국어 | [열기](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=ko) |
-| Deutsch | [Öffnen](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=de) |
-| Français | [Ouvrir](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=fr) |
-| Español | [Abrir](https://security.teloa.ai/agent-baseline-assessor/01-standard/diagrams/?lang=es) |
+| English | [Open](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=en) |
+| 简体中文 | [打开](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=zh-CN) |
+| 日本語 | [開く](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=ja) |
+| 한국어 | [열기](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=ko) |
+| Deutsch | [Öffnen](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=de) |
+| Français | [Ouvrir](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=fr) |
+| Español | [Abrir](https://teloa.dev/security/agent-baseline-assessor/01-standard/diagrams/?lang=es) |
 
 - **agent-stack**: Agent = model + Harness, showing the six Harness subsystems, optional framework, runtime, and execution environment.
 - **reference-architecture**: user → interaction channel → Harness → policy decision point → egress gateway → downstream systems, together with the model, data, execution environment, identity, management, and audit.

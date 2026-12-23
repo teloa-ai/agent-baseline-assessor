@@ -1,0 +1,36 @@
+# Pull Request 与分支推送的自动质量门禁：只读权限，不执行依赖安装脚本。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 03-tool
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate baseline Markdown source
+        run: python3 tools/build_data.py ../01-standard/zh-CN/baseline-v1.0.md --check
+      - name: Self-test
+        run: npm test
+      - name: Build static site
+        run: npm run build:site

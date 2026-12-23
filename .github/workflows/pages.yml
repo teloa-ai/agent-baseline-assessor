@@ -34,17 +34,14 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Rebuild dictionaries
         run: npm run build:i18n
-      - name: Rebuild offline workbook
-        run: npm run build:xlsx
+      - name: Rebuild offline workbooks
+        run: |
+          npm run build:xlsx
+          ASSESSOR_LANG=zh-CN npm run build:xlsx
       - name: Self-test
         run: npm test
       - name: Assemble site
-        run: |
-          mkdir _site
-          cp -r index.html architecture.html assets data vendor offline _site/
-          mkdir _site/01-standard
-          cp -r ../01-standard/diagrams _site/01-standard/
-          cp -r ../02-usage/examples _site/
+        run: npm run build:site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: 03-tool/_site

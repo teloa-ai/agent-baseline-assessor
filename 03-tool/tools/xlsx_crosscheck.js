@@ -25,7 +25,7 @@ if (!process.env.ASSESSOR_LANG) {
   process.exit(worst);
 }
 const I18N = L10N.init(L10N.localeFromEnv());
-const lvName = (n) => (n ? Score.levelName(n) : I18N.t('未达 L1'));
+const lvName = (n) => (n == null ? '—' : (n ? Score.levelName(n) : I18N.t('未达 L1')));
 
 const R = B.requirements;
 const sampleFile = process.argv[2];
@@ -37,6 +37,7 @@ const cases = {
   sample_l3: { target: 3, items: sample },
   all_na: { target: 2, items: all('na') },
   all_met: { target: 3, items: all('met') },
+  l12_met_l3_na: { target: 3, items: Object.fromEntries(R.map((q) => [q.id, { status: q.level === 3 ? 'na' : 'met' }])) },
   empty: { target: 2, items: {} },
 };
 
@@ -70,7 +71,8 @@ const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number
     const bad = [];
     [1, 2, 3].forEach((L, i) => {
       const s = Score.stats(R, A.items, L);
-      const want = [s.inTarget, s.met, s.partial, s.unmet, s.na, s.none, s.rate == null ? '—' : s.rate, s.gap === 0 ? I18N.t('已达到') : I18N.t('未达到')];
+      const wantConcl = s.applicable === 0 ? '—' : (s.gap > 0 ? I18N.t('未达到') : (s.applicableAtTarget > 0 ? I18N.t('已达到') : '—'));
+      const want = [s.inTarget, s.met, s.partial, s.unmet, s.na, s.none, s.rate == null ? '—' : s.rate, wantConcl];
       [2, 3, 4, 5, 6, 7, 8, 9].forEach((j, k) => { const g = val(sm.getCell(5 + i, j)); if (!same(g, want[k])) bad.push(`L${L} 第 ${j} 列：Excel ${g}，网页 ${want[k]}`); });
     });
     const rows = {};

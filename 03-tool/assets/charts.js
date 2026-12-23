@@ -1,15 +1,18 @@
-/* 图表：雷达图、章节成熟度、差距分布。输出纯 SVG 字符串，屏幕与导出共用一套绘制。 */
-(function (root) {
+/* 图表：雷达图、章节成熟度、差距分布。输出纯 SVG 字符串，屏幕与导出共用一套绘制（UMD，网页与 Node 共用）。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./i18n.js'));
+  else root.Charts = factory(root.I18N);
+})(typeof self !== 'undefined' ? self : this, function (I18N) {
   'use strict';
 
   var FONT = "'IBM Plex Sans', -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif";
   var MONO = "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace";
 
-  /* 导出图片固定用浅色，方便放进报告 */
+  /* 导出图片固定用浅色，与 Teloa V5 HeroUI Pro 视觉体系对齐 */
   var LIGHT = {
-    surface: '#ffffff', ink: '#101828', ink2: '#475467', muted: '#667085', grid: '#e8ebf0', axis: '#d0d5dd',
-    s1: '#2a78d6', s1light: '#b7d3f6', s1dark: '#1c5cab', compare: '#98a2b3',
-    good: '#1e9e5a', warning: '#e5a50a', critical: '#d64545', neutral: '#d0d5dd'
+    surface: '#ffffff', ink: '#18181b', ink2: '#52525b', muted: '#71717a', grid: '#e4e4e7', axis: '#d4d4d8',
+    s1: '#006fee', s1light: '#b3d4f5', s1dark: '#005bc4', compare: '#a1a1aa',
+    good: '#17c964', warning: '#f5a524', critical: '#ff383c', neutral: '#d4d4d8'
   };
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -89,7 +92,7 @@
     s += '<polygon points="' + poly(axes.map(function (a) { return a.value; })) + '" fill="' + P.s1 + '" fill-opacity="0.12" stroke="' + P.s1 + '" stroke-width="2" stroke-linejoin="round"/>';
     axes.forEach(function (a, i) {
       var p = pt(i, a.value == null ? 0 : a.value);
-      s += '<circle cx="' + n1(p[0]) + '" cy="' + n1(p[1]) + '" r="4" fill="' + (a.value == null ? P.surface : P.s1) + '" stroke="' + (a.value == null ? P.muted : P.surface) + '" stroke-width="2"' + tipAttr(a.tip) + '/>';
+      s += '<circle cx="' + n1(p[0]) + '" cy="' + n1(p[1]) + '" r="4" fill="' + (a.value == null ? P.surface : P.s1) + '" stroke="' + (a.value == null ? P.muted : P.surface) + '" stroke-width="2" data-tip="' + esc(a.tip) + '"/>';
     });
     axes.forEach(function (a, i) {
       var c = Math.cos(ang(i)), sn = Math.sin(ang(i));
@@ -122,13 +125,14 @@
 
   /* ---------- 章节成熟度（表格式图） ---------- */
   function maturity(opt, P) {
-    var rows = opt.rows, t = opt.target, W = 640, top = 58, step = 38;
+    var rows = opt.rows, t = opt.target, W = 660, top = 58, step = 38;
     var H = top + rows.length * step + 30;
-    var lx = [236, 276, 316, 356], bx = 400, bw = 150, gx = W;
+    var lx = [232, 270, 308, 346], bx = 388, bw = 124, gx = W;
+    var gapMaxW = gx - (bx + bw + 52);
     var s = '';
-    s += T(fit(I18N.t('章'), 11.5, 190), 0, 16, { size: 11.5, fill: P.muted }) + T(fit(I18N.t('达成等级'), 11.5, 150), 296, 16, { anchor: 'middle', size: 11.5, fill: P.muted }) +
-      T(fit(I18N.t('满足率'), 11.5, bw + 40), bx, 16, { size: 11.5, fill: P.muted }) + T(fit(I18N.t('差距'), 11.5, 46), gx, 16, { anchor: 'end', size: 11.5, fill: P.muted });
-    [fit(I18N.t('未达'), 10.5, 44), 'L1', 'L2', 'L3'].forEach(function (k, i) {
+    s += T(fit(I18N.t('章'), 11.5, 190), 0, 16, { size: 11.5, fill: P.muted }) + T(fit(I18N.t('达成等级'), 11.5, 148), 289, 16, { anchor: 'middle', size: 11.5, fill: P.muted }) +
+      T(fit(I18N.t('满足率'), 11.5, bw + 40), bx, 16, { size: 11.5, fill: P.muted }) + T(fit(I18N.t('差距'), 11.5, gapMaxW), gx, 16, { anchor: 'end', size: 11.5, fill: P.muted });
+    [fit(I18N.t('未达'), 10.5, 42), 'L1', 'L2', 'L3'].forEach(function (k, i) {
       s += T(k, lx[i], 34, { anchor: 'middle', size: 10.5, weight: i === t ? 600 : 400, fill: i === t ? P.ink : P.muted, mono: i > 0 });
     });
     s += '<line x1="0" y1="42" x2="' + W + '" y2="42" stroke="' + P.axis + '" stroke-width="1"/>';
@@ -138,15 +142,20 @@
       s += '<g' + tipAttr(r.tip) + '>' + T(r.code, 0, y + 4, { size: 11.5, fill: P.muted, mono: true }) + T(fit(r.name, 13, lx[0] - 48), 34, y + 4, { size: 13, fill: P.ink }) + '</g>';
       s += '<line x1="' + lx[0] + '" y1="' + y + '" x2="' + lx[3] + '" y2="' + y + '" stroke="' + P.grid + '" stroke-width="2" stroke-linecap="round"/>';
       lx.forEach(function (x) { s += '<circle cx="' + x + '" cy="' + y + '" r="2.5" fill="' + P.axis + '"/>'; });
-      if (r.achieved < t) s += '<line x1="' + lx[r.achieved] + '" y1="' + y + '" x2="' + lx[t] + '" y2="' + y + '" stroke="' + P.s1light + '" stroke-width="4" stroke-linecap="round"/>';
-      s += '<circle cx="' + lx[t] + '" cy="' + y + '" r="6.5" fill="' + P.surface + '" stroke="' + P.s1dark + '" stroke-width="2"/>';
-      s += '<circle cx="' + lx[r.achieved] + '" cy="' + y + '" r="5" fill="' + P.s1 + '" stroke="' + P.surface + '" stroke-width="2"' + tipAttr(I18N.t('{name}：当前达成 {level}，目标 L{t}', { name: r.name, level: r.achieved ? 'L' + r.achieved : I18N.t('未达 L1'), t: t })) + '/>';
+      var cap = r.maxApp || r.maxLevel;
+      var effT = cap ? Math.min(t, cap) : t;
+      if (r.achieved != null && r.achieved < effT) s += '<line x1="' + lx[r.achieved] + '" y1="' + y + '" x2="' + lx[effT] + '" y2="' + y + '" stroke="' + P.s1light + '" stroke-width="4" stroke-linecap="round"/>';
+      s += '<circle cx="' + lx[effT] + '" cy="' + y + '" r="6.5" fill="' + P.surface + '" stroke="' + P.s1dark + '" stroke-width="2"/>';
+      if (r.achieved != null) {
+        s += '<circle cx="' + lx[r.achieved] + '" cy="' + y + '" r="5" fill="' + P.s1 + '" stroke="' + P.surface + '" stroke-width="2"' + tipAttr(I18N.t('{name}：当前达成 {level}，目标 L{t}', { name: r.name, level: r.achieved ? 'L' + r.achieved : I18N.t('未达 L1'), t: effT })) + '/>';
+      }
       var rate = r.rate == null ? 0 : r.rate;
       s += '<rect x="' + bx + '" y="' + (y - 3) + '" width="' + bw + '" height="6" rx="3" fill="' + P.grid + '"/>';
       if (rate > 0) s += '<rect x="' + bx + '" y="' + (y - 3) + '" width="' + n1(Math.max(6, bw * rate)) + '" height="6" rx="3" fill="' + P.s1 + '"' + tipAttr(I18N.t('{name}：满足率 {rate}', { name: r.name, rate: pct(r.rate) })) + '/>';
       if (opt.compare && r.compare != null) s += '<line x1="' + n1(bx + bw * r.compare) + '" y1="' + (y - 7) + '" x2="' + n1(bx + bw * r.compare) + '" y2="' + (y + 7) + '" stroke="' + P.ink2 + '" stroke-width="1.5"/>';
-      s += T(pct(r.rate), bx + bw + 10, y + 4, { size: 12.5, weight: 600, fill: P.ink });
-      s += T(r.gap ? String(r.gap) : I18N.t('达标'), gx, y + 4, { anchor: 'end', size: 12.5, weight: r.gap ? 600 : 400, fill: r.gap ? P.ink : P.ink2 });
+      s += T(pct(r.rate), bx + bw + 8, y + 4, { size: 12.5, weight: 600, fill: P.ink });
+      var gapLabel = r.rate == null ? '—' : (r.gap ? String(r.gap) : fit(I18N.t('达标'), 12.5, gapMaxW));
+      s += T(gapLabel, gx, y + 4, { anchor: 'end', size: 12.5, weight: r.gap ? 600 : 400, fill: r.gap ? P.ink : P.ink2 });
     });
     var ly = H - 8, x = 0, lbl;
     lbl = I18N.t('当前');
@@ -249,5 +258,5 @@
     });
   }
 
-  root.Charts = { LIGHT: LIGHT, radar: radar, maturity: maturity, gapBars: gapBars, svg: svg, exportSvg: exportSvg, toPng: toPng, pct: pct };
-})(typeof self !== 'undefined' ? self : this);
+  return { LIGHT: LIGHT, radar: radar, maturity: maturity, gapBars: gapBars, svg: svg, exportSvg: exportSvg, toPng: toPng, pct: pct };
+});

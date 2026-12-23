@@ -735,5 +735,13 @@ I18N.register("en", {
  "Teloa 是用于组建、管理和运行 AI 员工团队的 AI-Native Team Studio。为员工配置职责、知识、技能、工具、记忆与权限，让不同岗位在同一个工作平台中协作交付成果。你可以先从一个具体任务开始，再逐步建立自己的团队和工作方式。": "Teloa is an AI-Native Team Studio for building, managing, and running teams of AI employees. Give each employee responsibilities, knowledge, skills, tools, memory, and permissions, then bring roles together to deliver results in one workspace. Start with a concrete task and build your team and working methods as you go.",
  "Teloa 官网": "Teloa website",
  "产品文档": "Product documentation",
- "资源市场": "Resource market"
+ "资源市场": "Resource market",
+ "无适用要求": "No applicable requirements",
+ "本条适用于{applies}": "This requirement applies to {applies}",
+ "L1 底线仍差 {n} 条": "{n} L1 Baseline gaps remaining",
+ "已填证据 {ev}/{met} 条": "Evidence recorded for {ev}/{met} met items",
+ "不适用占比 {rate}（{na}/{total}）": "Not applicable: {rate} ({na}/{total})",
+ "，基线版本为 v{ver}（当前 v{cur}）": ", baseline version v{ver} (current v{cur})",
+ "，检测到 {n} 条等级与当前基线不一致，已按当前基线为准": ", {n} items had modified levels and were reset to the current baseline",
+ "切换主题": "Toggle theme"
 });

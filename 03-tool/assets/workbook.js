@@ -95,9 +95,13 @@
 
     var NM = {};
     SHEET_ORDER.forEach(function (k) { NM[k] = sheetName(tr(SHEETS[k])); });
+    var chById = Object.create(null), secById = Object.create(null), reqIdx = Object.create(null);
+    B.chapters.forEach(function (c) { chById[c.id] = c; });
+    B.sections.forEach(function (s) { secById[s.id] = s; });
+    REQ.forEach(function (q, i) { reqIdx[q.id] = i; });
     var stLabel = function (code) { return tr(Score.LABEL[code || '']); };
-    var lvName = function (n) { return n > 0 ? Score.levelName(n) : tr('未达 L1'); };
-    var chName = function (id) { var c = B.chapters.filter(function (x) { return x.id === id; })[0]; return id + ' ' + tr(c.name); };
+    var lvName = function (n) { return n == null ? '—' : (n > 0 ? Score.levelName(n) : tr('未达 L1')); };
+    var chName = function (id) { return id + ' ' + tr(chById[id].name); };
     var chapterLabel = function (c) { return c.id + ' ' + tr(c.name); };
     var sectionLabel = function (s) { return s.id + ' ' + tr(s.name); };
 
@@ -115,9 +119,9 @@
     B.sections.forEach(function (s) { secApplies[s.id] = s.applies ? tr(s.applies) : tr('所有平台'); });
     REQ.forEach(function (q, i) {
       var r = i + 2, it = items[q.id] || {};
-      var sec = B.sections.filter(function (x) { return x.id === q.section; })[0];
+      var sec = secById[q.section];
       var vals = [q.id, chName(q.chapter), sectionLabel(sec), tr(q.component), tr(q.text), 'L' + q.level,
-        q.level <= 1 ? '✓' : '', q.level <= 2 ? '✓' : '', '✓', secApplies[q.section],
+        q.level <= 1 ? '✓' : '', q.level <= 2 ? '✓' : '', '✓', q.applies ? tr(q.applies) : secApplies[q.section],
         stLabel(it.status), it.evidence || '', it.owner || '', it.due || '', F('VALUE(RIGHT(F' + r + ',1))', q.level)];
       var row = ws.getRow(r);
       vals.forEach(function (v, j) {
@@ -162,6 +166,7 @@
     header(sm, 4, [tr('目标等级'), tr('条目数'), stLabel('met'), stLabel('partial'), stLabel('unmet'), stLabel('na'), stLabel(''), tr('满足率'), tr('结论')]);
     [1, 2, 3].forEach(function (lv, k2) {
       var r = 5 + k2, tot = cnt(REQ, lv), met = cnt(REQ, lv, 'met'), na = cnt(REQ, lv, 'na');
+      var appAtLv = REQ.filter(function (q) { return q.level === lv && Score.statusOf(items, q.id) !== 'na'; }).length;
       sm.getCell(r, 1).value = tr('达到 L{n}', { n: lv });
       sm.getCell(r, 2).value = F('COUNTIFS(' + R_LN + ',"<=' + lv + '")', tot);
       ST5.forEach(function (st, j) {
@@ -172,7 +177,9 @@
       var cell = sm.getCell(r, 8);
       cell.value = F('IF(B' + r + '-F' + r + '=0,"—",C' + r + '/(B' + r + '-F' + r + '))', tot - na ? met / (tot - na) : '—');
       cell.numFmt = '0%';
-      sm.getCell(r, 9).value = F('IF(C' + r + '=B' + r + '-F' + r + ',"' + tr('已达到') + '","' + tr('未达到') + '")', met === tot - na ? tr('已达到') : tr('未达到'));
+      var appAtF = 'COUNTIFS(' + R_LN + ',' + lv + ',' + R_ST + ',"<>' + stLabel('na') + '")';
+      var conclusion = tot - na === 0 ? '—' : (met < tot - na ? tr('未达到') : (appAtLv > 0 ? tr('已达到') : '—'));
+      sm.getCell(r, 9).value = F('IF(B' + r + '-F' + r + '=0,"—",IF(C' + r + '<B' + r + '-F' + r + ',"' + tr('未达到') + '",IF(' + appAtF + '>0,"' + tr('已达到') + '","—")))', conclusion);
     });
     boxed(sm, 5, 7, 9);
 
@@ -190,17 +197,18 @@
     var tf = {}; for (var t = 6; t <= 13; t++) tf[t] = C.headTarget;
 
     function achievedF(keyRange, ref) {
-      var g = function (L) {
-        var crit = (keyRange ? keyRange + ',' + ref + ',' : '') + R_LN + ',"<=' + L + '",' + R_ST + ',"<>' + stLabel('met') + '",' + R_ST + ',"<>' + stLabel('na') + '"';
-        return 'COUNTIFS(' + crit + ')>0';
-      };
-      return 'IF(' + g(1) + ',"' + tr('未达 L1') + '",IF(' + g(2) + ',"L1",IF(' + g(3) + ',"L2","L3")))';
+      var prefix = keyRange ? keyRange + ',' + ref + ',' : '';
+      var met = stLabel('met'), na = stLabel('na');
+      var appAll = 'COUNTIFS(' + prefix + R_LN + ',"<=3",' + R_ST + ',"<>' + na + '")';
+      var gap = function (L) { return 'COUNTIFS(' + prefix + R_LN + ',"<=' + L + '",' + R_ST + ',"<>' + met + '",' + R_ST + ',"<>' + na + '")'; };
+      var appAt = function (L) { return 'COUNTIFS(' + prefix + R_LN + ',' + L + ',' + R_ST + ',"<>' + na + '")'; };
+      return 'IF(' + appAll + '=0,"—",IF(AND(' + gap(3) + '=0,' + appAt(3) + '>0),"L3",IF(AND(' + gap(2) + '=0,' + appAt(2) + '>0),"L2",IF(AND(' + gap(1) + '=0,' + appAt(1) + '>0),"L1","' + tr('未达 L1') + '"))))';
     }
 
     /* keys：[{ key 原始值, label 显示文字 }]；pick(q) 返回要求所属的原始值 */
-    function dimTable(r0, titleSrc, headSrc, keyRange, keys, pick) {
-      sm.getCell(r0, 1).value = tr(titleSrc); sm.getCell(r0, 1).font = font({ size: 12, bold: true });
-      header(sm, r0 + 1, [tr(headSrc)].concat(DIST, PROG), tf);
+    function dimTable(r0, title, head, keyRange, keys, pick) {
+      sm.getCell(r0, 1).value = title; sm.getCell(r0, 1).font = font({ size: 12, bold: true });
+      header(sm, r0 + 1, [head].concat(DIST, PROG), tf);
       keys.forEach(function (kv, k2) {
         var r = r0 + 2 + k2, reqs = REQ.filter(function (q) { return pick(q) === kv.key; });
         var st = Score.stats(reqs, items, target);
@@ -234,8 +242,8 @@
 
     var compKeys = B.components.map(function (c) { return { key: c.name, label: tr(c.name) }; });
     var chKeys = B.chapters.map(function (c) { return { key: c.id, label: chapterLabel(c) }; });
-    var tComp = dimTable(12, '按架构组件', '架构组件', R_CO, compKeys, function (q) { return q.component; });
-    var tCh = dimTable(tComp + 3, '按章', '章', R_CH, chKeys, function (q) { return q.chapter; });
+    var tComp = dimTable(12, tr('按落点组件统计'), tr('落点组件'), R_CO, compKeys, function (q) { return q.component; });
+    var tCh = dimTable(tComp + 3, tr('按章'), tr('章'), R_CH, chKeys, function (q) { return q.chapter; });
 
     var r0 = tCh + 3;
     sm.getCell(r0, 1).value = tr('组件 × 章（全部等级的条目数）'); sm.getCell(r0, 1).font = font({ size: 12, bold: true });
@@ -275,7 +283,7 @@
     gs.getCell('A2').font = font({ size: 9, italic: true, color: C.note });
     header(gs, 3, [tr('编号'), tr('章'), tr('落点组件'), tr('要求'), tr('最低等级'), tr('状态'), tr('负责人'), tr('计划完成'), tr('证据与说明')]);
     var gaps = REQ.filter(function (q) { var s = Score.statusOf(items, q.id); return q.level <= target && s !== 'met' && s !== 'na'; })
-      .sort(function (a, b) { return a.level - b.level || REQ.indexOf(a) - REQ.indexOf(b); });
+      .sort(function (a, b) { return a.level - b.level || reqIdx[a.id] - reqIdx[b.id]; });
     gaps.forEach(function (q, i) {
       var it = items[q.id] || {}, r = 4 + i;
       var vals = [q.id, chName(q.chapter), tr(q.component), tr(q.text), 'L' + q.level, stLabel(it.status), it.owner || '', it.due || '', it.evidence || ''];
@@ -407,7 +415,7 @@
 
     if (!wb.worksheets.length) throw new Error(tr('文件里没有工作表'));
     /* 按表头找列：用户在 Excel 里插入、删除或调整列之后仍能读对；表头认任何已知语言的写法 */
-    var FIELD = { id: '编号', status: '状态', evidence: '证据与说明', owner: '负责人', due: '计划完成' };
+    var FIELD = { id: '编号', level: '最低等级', status: '状态', evidence: '证据与说明', owner: '负责人', due: '计划完成' };
     var colsOf = function (sheet) {
       var head = sheet.getRow(1), found = {};
       Object.keys(FIELD).forEach(function (f) {
@@ -425,8 +433,8 @@
       if (cc.id && cc.status) { ws = wb.worksheets[i]; cols = cc; }
     }
     if (!ws) throw new Error(tr('找不到「编号」和「状态」两列，这不是本基线的评估表'));
-    var known = Object.create(null); B.requirements.forEach(function (q) { known[q.id] = true; });
-    var out = { items: Object.create(null), meta: {}, target: null, matched: 0, unknown: [], badStatus: [], missingCols: [] };
+    var known = Object.create(null); B.requirements.forEach(function (q) { known[q.id] = q; });
+    var out = { items: Object.create(null), meta: {}, target: null, version: null, matched: 0, unknown: [], badStatus: [], missingCols: [], tamperedLevels: [] };
     /* 证据、负责人、计划完成三列找不到表头时不读取，避免把别的列读进来 */
     ['evidence', 'owner', 'due'].forEach(function (f) { if (!cols[f]) out.missingCols.push(tr(FIELD[f])); });
     var cell = function (row, f) { return cols[f] ? text(row.getCell(cols[f]).value) : ''; };
@@ -435,6 +443,8 @@
       var id = cell(row, 'id');
       if (!id) return;
       if (!known[id]) { out.unknown.push(id); return; }
+      var lv = cell(row, 'level');
+      if (cols.level && lv.toUpperCase() !== 'L' + known[id].level) out.tamperedLevels.push(id);
       var label = cell(row, 'status');
       var code = own.call(codeOf, label) ? codeOf[label] : undefined;
       if (code === undefined) { if (label) out.badStatus.push(id); code = ''; }
@@ -457,12 +467,13 @@
     /* 说明页：按标签匹配，取值在第 2 列 */
     var nt = byName('note');
     if (nt) {
-      var keys = { org: '评估对象', scope: '评估范围', assessor: '评估人', date: '评估日期', target: '目标等级' };
+      var keys = { doc: '对应文档', org: '评估对象', scope: '评估范围', assessor: '评估人', date: '评估日期', target: '目标等级' };
       nt.eachRow(function (row) {
         var k = text(row.getCell(1).value), val = text(row.getCell(2).value);
         Object.keys(keys).forEach(function (f) {
           if (variants(keys[f]).indexOf(k) < 0) return;
-          if (f === 'target') { var m = /L([123])/.exec(val); if (m) out.target = +m[1]; }
+          if (f === 'doc') { var mv = /\bv(\d+(?:\.\d+)*)\b/i.exec(val); if (mv) out.version = mv[1]; }
+          else if (f === 'target') { var m = /L([123])/.exec(val); if (m) out.target = +m[1]; }
           else out.meta[f] = val;
         });
       });

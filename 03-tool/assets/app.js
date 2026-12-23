@@ -2,19 +2,18 @@
 (function () {
   'use strict';
 
-  var B = window.BASELINE, S = window.Score, CH = window.Charts, WB = window.Workbook;
+  var B = window.BASELINE, S = window.Score, ST = window.State, CH = window.Charts, WB = window.Workbook;
   var REQ = B.requirements;
-  var BYID = Object.create(null), SEC = Object.create(null), CHAP = Object.create(null);
-  REQ.forEach(function (q) { BYID[q.id] = q; });
+  var BYID = Object.create(null), ORDER = Object.create(null), SEC = Object.create(null), CHAP = Object.create(null);
+  REQ.forEach(function (q, i) { BYID[q.id] = q; ORDER[q.id] = i; });
   B.sections.forEach(function (s) { SEC[s.id] = s; });
   B.chapters.forEach(function (c) { CHAP[c.id] = c; });
   var SECREQ = S.groupBy(REQ, 'section'), CHREQ = S.groupBy(REQ, 'chapter'), COMPREQ = S.groupBy(REQ, 'component');
-  var KEY = { a: 'aiab.assessment.v1', c: 'aiab.compare.v1', u: 'aiab.ui.v1' };
-  var SCHEMA = 'agent-identity-baseline-assessment/1';
+  var KEY = { a: 'aiab.assessment.v1', c: 'aiab.compare.v1', u: 'aiab.ui.v1', l: 'assessor.lang', th: 'assessor.theme' };
   var LEVEL_LABEL = { 1: '底线', 2: '标准', 3: '增强' };
   /* 模块顶层的中文只作为源文；用到时再翻译，切换语言后才会生效 */
   function LL(n) { return I18N.t(LEVEL_LABEL[n]); }
-  function LN(n) { return n > 0 ? S.levelName(n) : I18N.t('未达 L1'); }
+  function LN(n) { return n == null ? '—' : (n > 0 ? S.levelName(n) : I18N.t('未达 L1')); }
   function STL(code) { return I18N.t(S.LABEL[code || '']); }
   var BTNS = [
     { code: 'met', label: '已满足', cls: 'met' },
@@ -23,11 +22,8 @@
     { code: 'na', label: '不适用', cls: 'na' }
   ];
   var DOTCLS = { met: 'met', partial: 'partial', unmet: 'unmet', na: 'na', '': 'none' };
-  var ICON = {
-    cond: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 2h9L7 6.2V10L5 9V6.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
-    check: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    down: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v7m0 0L4 6m3 3l3-3M2.5 11.5h9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-  };
+  function IC(name, cls) { return window.Icons ? window.Icons.svg(name, cls) : ''; }
+  function syncMotion() { if (window.Motion && window.Motion.sync) window.Motion.sync(); }
 
   /* ---------- 工具 ---------- */
   function $(s, el) { return (el || document).querySelector(s); }
@@ -46,40 +42,10 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ } }
   };
 
-  function blank() {
-    return { schema: SCHEMA, baseline: { title: B.title, version: B.version }, meta: { org: '', scope: '', assessor: '', date: today() }, target: 2, items: {}, updatedAt: new Date().toISOString() };
-  }
-  function str(v, max) { return typeof v === 'string' ? v.trim().slice(0, max) : ''; }
-  /* 清洗外部数据：只认基线里存在的编号和已知状态 */
-  function cleanItems(raw) {
-    var out = Object.create(null), unknown = [], bad = [];
-    if (!raw || typeof raw !== 'object') return { items: out, unknown: unknown, bad: bad };
-    Object.keys(raw).forEach(function (id) {
-      var v = raw[id];
-      if (!BYID[id]) { unknown.push(id); return; }
-      if (!v || typeof v !== 'object') return;
-      var st = typeof v.status === 'string' ? v.status : '';
-      if (Object.prototype.hasOwnProperty.call(S.CODE, st)) st = S.CODE[st];
-      if (!Object.prototype.hasOwnProperty.call(S.LABEL, st)) { if (st) bad.push(id); st = ''; }
-      var it = { status: st };
-      var ev = str(v.evidence, 4000), ow = str(v.owner, 80), du = str(v.due, 20);
-      if (ev) it.evidence = ev;
-      if (ow) it.owner = ow;
-      if (du) it.due = du;
-      if (st || ev || ow || du) out[id] = it;
-    });
-    return { items: out, unknown: unknown, bad: bad };
-  }
-  function cleanMeta(m) {
-    m = m && typeof m === 'object' ? m : {};
-    return { org: str(m.org, 120), scope: str(m.scope, 300), assessor: str(m.assessor, 80), date: str(m.date, 20) };
-  }
-  function fromObject(o) {
-    if (!o || typeof o !== 'object' || !o.items) throw new Error(I18N.t('文件里没有评估数据'));
-    var c = cleanItems(o.items);
-    var t = [1, 2, 3].indexOf(+o.target) >= 0 ? +o.target : null;
-    return { items: c.items, meta: cleanMeta(o.meta), target: t, unknown: c.unknown, bad: c.bad, version: o.baseline && o.baseline.version };
-  }
+  function blank() { return ST.blank(B, today()); }
+  function cleanItems(raw) { return ST.cleanItems(raw, BYID, S); }
+  function cleanMeta(m) { return ST.cleanMeta(m); }
+  function fromObject(o) { return ST.fromObject(o, BYID, S, I18N.t); }
 
   var DROPPED = 0;   // 基线修订后，本地保存的评估里已不存在的编号
   var A = (function () {
@@ -90,8 +56,11 @@
   var CMP = (function () {
     var c = store.get(KEY.c);
     if (!c || !c.items) return null;
-    return { label: str(c.label, 80) || I18N.t('对比'), items: cleanItems(c.items).items, meta: cleanMeta(c.meta), at: c.at };
+    return { label: ST.str(c.label, 80) || '', items: cleanItems(c.items).items, meta: cleanMeta(c.meta), at: c.at };
   })();
+  function cmpLabel() { return (CMP && CMP.label) || I18N.t('对比'); }
+  function colonSep() { var l = I18N.getLocale(); return (l === 'zh-CN' || l === 'ja') ? '：' : ': '; }
+  var booted = false;
   var UI = Object.assign({ view: 'chapter', radar: 'ch', inTargetOnly: false, q: '', fch: '', fcomp: '', flv: '', fst: '', inTarget: true }, store.get(KEY.u) || {});
   var saveTimer = null;
   function save(now) {
@@ -125,6 +94,26 @@
     return (org ? org + '_' : '') + I18N.t('智能体安全基线自评') + '_' + (A.meta.date || today());
   }
 
+  var localePromises = Object.create(null);
+  function loadLocale(code) {
+    if (!code || I18N.hasLocale(code)) return Promise.resolve();
+    if (!localePromises[code]) {
+      localePromises[code] = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'data/i18n.' + encodeURIComponent(code) + '.js';
+        s.onload = function () { resolve(); };
+        s.onerror = function () { delete localePromises[code]; reject(new Error('i18n load failed: ' + code)); };
+        document.head.appendChild(s);
+      });
+    }
+    return localePromises[code];
+  }
+  function loadAllLocales() {
+    return Promise.all(I18N.LOCALES.map(function (l) {
+      return loadLocale(l.code).catch(function () { return null; });
+    }));
+  }
+
   var excelPromise = null;
   function loadExcel() {
     if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
@@ -150,9 +139,11 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, actLabel ? 8000 : 3200);
   }
+  function hideTip() { var tip = $('#tip'); if (tip && !tip.hidden) tip.hidden = true; }
   function showTip(el, x, y) {
     var tip = $('#tip');
-    tip.textContent = el.getAttribute('data-tip');
+    var txt = el.getAttribute('data-tip') || '';
+    if (tip.textContent !== txt) tip.textContent = txt;
     tip.hidden = false;
     var r = el.getBoundingClientRect();
     var px = x != null ? x : r.left + r.width / 2, py = y != null ? y : r.top;
@@ -162,12 +153,16 @@
   }
   document.addEventListener('pointerover', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); });
   document.addEventListener('pointermove', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); });
-  document.addEventListener('pointerout', function (e) { if (e.target.closest && e.target.closest('[data-tip]')) $('#tip').hidden = true; });
+  document.addEventListener('pointerout', function (e) { if (e.target.closest && e.target.closest('[data-tip]')) hideTip(); });
   document.addEventListener('focusin', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el); });
-  document.addEventListener('focusout', function () { $('#tip').hidden = true; });
+  document.addEventListener('focusout', hideTip);
+  document.addEventListener('scroll', hideTip, true);
 
   /* ---------- 共用的小部件 ---------- */
-  function levelChip(n) { return '<span class="chip lvl' + (n >= A.target ? ' ok' : '') + '">' + esc(LN(n)) + '</span>'; }
+  function levelChip(n, maxL) {
+    var effT = maxL ? Math.min(A.target, maxL) : A.target;
+    return '<span class="chip lvl' + (n != null && n >= effT ? ' ok' : '') + '">' + esc(LN(n)) + '</span>';
+  }
   function stackBar(st) {
     var parts = [['met', st.met], ['partial', st.partial], ['unmet', st.unmet], ['none', st.none], ['na', st.na]].filter(function (p) { return p[1] > 0; });
     return '<div class="stack" role="img" aria-label="' + I18N.t('已满足') + ' ' + st.met + I18N.t('，部分满足') + ' ' + st.partial + I18N.t('，未满足') + ' ' + st.unmet + I18N.t('，未评估') + ' ' + st.none + I18N.t('，不适用') + ' ' + st.na + '">' +
@@ -175,7 +170,7 @@
   }
   function legendStatus(withOut) {
     return '<div class="legend" aria-label="' + I18N.t('图例') + '"><span><i class="sw met"></i>' + I18N.t('已满足') + '</span><span><i class="sw partial"></i>' + I18N.t('部分满足') + '</span><span><i class="sw unmet"></i>' + I18N.t('未满足') + '</span><span><i class="sw none"></i>' + I18N.t('未评估') + '</span><span><i class="sw na"></i>' + I18N.t('不适用') + '</span>' +
-      (withOut ? '<span><i class="sw out"></i>' + I18N.t('高于目标等级') + '</span><span class="cond-key">' + ICON.cond + I18N.t('按条件适用') + '</span>' : '') + '</div>';
+      (withOut ? '<span><i class="sw out"></i>' + I18N.t('高于目标等级') + '</span><span class="cond-key">' + IC('cond', 'ti-xs') + I18N.t('按条件适用') + '</span>' : '') + '</div>';
   }
   function levelStats() { return [1, 2, 3].map(function (L) { return { L: L, st: S.stats(REQ, A.items, L) }; }); }
 
@@ -184,6 +179,7 @@
     $('#who').textContent = A.meta.org || '';
     $('#who').title = A.meta.org || '';
     $$('#targetSeg button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.t === A.target)); });
+    syncMotion();
   }
 
   /* ---------- 概览条（矩阵页顶部） ---------- */
@@ -191,13 +187,14 @@
     var t = A.target, all = S.stats(REQ, A.items, t);
     var done = REQ.filter(function (q) { return S.statusOf(A.items, q.id); }).length;
     var html = '<div class="overview">';
-    html += '<div class="ov"><div class="h"><b>' + I18N.t('当前达成') + '</b>' + (all.achieved >= t ? '<span class="chip ok">' + I18N.t('已达目标') + '</span>' : '<span class="chip">' + I18N.t('目标 L') + t + '</span>') + '</div>' +
+    html += '<div class="ov"><div class="h"><b>' + I18N.t('当前达成') + '</b>' + (all.applicable === 0 ? '<span class="chip">' + I18N.t('无适用要求') + '</span>' : (all.achieved != null && all.achieved >= t ? '<span class="chip ok">' + I18N.t('已达目标') + '</span>' : '<span class="chip">' + I18N.t('目标 L') + t + '</span>')) + '</div>' +
       '<div class="big">' + esc(LN(all.achieved)) + '</div>' +
       '<div class="s">' + I18N.t('目标内满足率 {rate}，还差 {gap} 条 · 已评估 {done}/{total}', { rate: pct(all.rate), gap: all.gap, done: done, total: REQ.length }) + '</div></div>';
     levelStats().forEach(function (x) {
-      var st = x.st, ok = st.gap === 0;
+      var st = x.st, ok = all.achieved != null && all.achieved >= x.L;
+      var noApp = st.applicable === 0 || (st.gap === 0 && st.applicableAtTarget === 0);
       html += '<div class="ov"><div class="h"><b>L' + x.L + ' <span class="muted" style="font-weight:400">' + LL(x.L) + '</span></b>' +
-        (ok ? '<span class="chip ok">' + ICON.check.replace('viewBox', 'width="11" height="11" viewBox') + I18N.t('已达到') + '</span>' : '<span class="chip">' + I18N.t('差 {n} 条', { n: st.gap }) + '</span>') + '</div>' +
+        (noApp ? '<span class="chip">' + I18N.t('无适用要求') + '</span>' : (ok ? '<span class="chip ok">' + IC('checkCircle', 'ti-xs') + I18N.t('已达到') + '</span>' : '<span class="chip">' + I18N.t('差 {n} 条', { n: st.gap }) + '</span>')) + '</div>' +
         '<div class="row"><span>' + I18N.t('已满足 <b class="num">{met}</b> / {applicable} 条适用', { met: st.met, applicable: st.applicable }) + '</span><span class="num">' + pct(st.rate) + '</span></div>' +
         stackBar(st) +
         '<div class="s">' + I18N.t('部分满足 {partial} · 未满足 {unmet} · 未评估 {none} · 不适用 {na}', { partial: st.partial, unmet: st.unmet, none: st.none, na: st.na }) + '</div></div>';
@@ -215,7 +212,7 @@
   function renderMatrix() {
     var t = A.target;
     var head = '<div class="page-head"><div class="t"><h2>' + I18N.t('覆盖矩阵') + '</h2><div class="sub">' + esc(I18N.t('{title} v{version} · 目标等级 L{t} {level}，范围内 {n} 条要求', { title: I18N.t(B.title), version: B.version, t: t, level: LL(t), n: S.stats(REQ, A.items, t).inTarget })) + '</div></div>' +
-      '<div class="tools"><div class="seg" role="group" aria-label="' + I18N.t('视图') + '"><button type="button" data-view="chapter" aria-pressed="' + (UI.view === 'chapter') + '">' + I18N.t('按章') + '</button><button type="button" data-view="heat" aria-pressed="' + (UI.view === 'heat') + '">' + I18N.t('组件 × 章') + '</button></div>' +
+      '<div class="tools"><div class="seg" role="group" aria-label="' + I18N.t('视图') + '"><button type="button" data-view="chapter" aria-pressed="' + (UI.view === 'chapter') + '">' + IC('grid', 'ti-sm') + I18N.t('按章') + '</button><button type="button" data-view="heat" aria-pressed="' + (UI.view === 'heat') + '">' + IC('sheet', 'ti-sm') + I18N.t('组件 × 章') + '</button></div>' +
       '<label class="check"><input type="checkbox" id="inTargetOnly"' + (UI.inTargetOnly ? ' checked' : '') + '>' + I18N.t('只看目标等级内') + '</label></div></div>';
     var body = UI.view === 'heat' ? heatTable() : chapterMatrix();
     $('#p-matrix').innerHTML = head + overview() +
@@ -224,8 +221,12 @@
         : legendStatus(true) + '<span class="note spacer">' + I18N.t('每格一个小节，底部色条一段代表一条要求。点格子逐条评估。') + '</span>') + '</div>' + body;
   }
   function chapterMatrix() {
-    var t = A.target, rows = '';
+    var t = A.target, rows = '', lastStage = null;
     B.chapters.forEach(function (c) {
+      if (c.stage && c.stage !== lastStage) {
+        lastStage = c.stage;
+        rows += '<div class="mx-stage">' + esc(I18N.t(c.stage)) + '</div>';
+      }
       var st = S.stats(CHREQ[c.id], A.items, t), cells = '';
       B.sections.filter(function (s) { return s.chapter === c.id; }).forEach(function (sec) {
         var rs = SECREQ[sec.id], ss = S.stats(rs, A.items, t);
@@ -233,14 +234,14 @@
         var out = !ss.inTarget, done = ss.applicable > 0 && ss.gap === 0;
         var frac = out ? I18N.t('高于目标') : (ss.applicable ? ss.met + '/' + ss.applicable : I18N.t('不适用'));
         cells += '<button type="button" class="cell' + (out ? ' out' : '') + (done ? ' done' : '') + '" data-sec="' + sec.id + '" aria-label="' + esc(sec.id + ' ' + I18N.t(sec.name) + I18N.t('，') + frac) + '">' +
-          '<span class="ch"><span class="code">' + sec.id + '</span>' + (sec.applies ? '<span data-tip="' + esc(I18N.t('本节适用于{applies}', { applies: I18N.t(sec.applies) })) + '">' + ICON.cond + '</span>' : '') +
-          '<span class="frac">' + (done ? ICON.check.replace('<svg', '<svg style="vertical-align:-1px;margin-right:3px"') : '') + frac + '</span></span>' +
+          '<span class="ch"><span class="code">' + sec.id + '</span>' + (sec.applies ? '<span data-tip="' + esc(I18N.t('本节适用于{applies}', { applies: I18N.t(sec.applies) })) + '">' + IC('cond', 'ti-xs') + '</span>' : '') +
+          '<span class="frac">' + (done ? IC('checkCircle', 'ti-xs') : '') + frac + '</span></span>' +
           '<span class="nm">' + esc(I18N.t(sec.name)) + '</span>' + segs(rs) + '</button>';
       });
       rows += '<div class="mx-row"><div class="mx-ch"><div class="l1"><span class="code">' + c.id + '</span><span class="stage">' + esc(I18N.t(c.stage)) + '</span></div>' +
         '<h3>' + esc(I18N.t(c.name)) + '</h3><div class="q">' + esc(I18N.t(c.question)) + '</div>' +
         '<div class="m"><div class="meter"><i style="width:' + ((st.rate || 0) * 100).toFixed(1) + '%"></i></div><span class="pct">' + pct(st.rate) + '</span>' +
-        '<span>' + I18N.t('满足 {met}/{applicable}', { met: st.met, applicable: st.applicable }) + '</span>' + levelChip(st.achieved) + '</div></div>' +
+        '<span>' + I18N.t('满足 {met}/{applicable}', { met: st.met, applicable: st.applicable }) + '</span>' + levelChip(st.achieved, st.maxLevel) + '</div></div>' +
         '<div class="mx-cells">' + cells + '</div></div>';
     });
     return '<div class="mx">' + rows + '</div>';
@@ -258,12 +259,12 @@
         var rs = all.filter(function (q) { return q.chapter === c.id; });
         if (UI.inTargetOnly) rs = rs.filter(function (q) { return q.level <= t; });
         if (!rs.length) { html += '<td><span class="hc void" aria-hidden="true">—</span></td>'; return; }
-        var st = S.stats(rs, A.items, t), label = esc(I18N.t(cp.name) + ' × ' + c.id + ' ' + I18N.t(c.name));
+        var st = S.stats(rs, A.items, t), rawLabel = I18N.t(cp.name) + ' × ' + c.id + ' ' + I18N.t(c.name);
         if (!st.applicable) {
-          html += '<td><button type="button" class="hc na" data-cc="' + esc(cp.name) + '|' + c.id + '" aria-label="' + label + I18N.t('，') + (st.inTarget ? I18N.t('全部不适用') : I18N.t('高于目标等级')) + '"><small>' + (st.inTarget ? I18N.t('不适用') : I18N.t('高于目标')) + '</small></button></td>';
+          html += '<td><button type="button" class="hc na" data-cc="' + esc(cp.name) + '|' + c.id + '" aria-label="' + esc(rawLabel + I18N.t('，') + (st.inTarget ? I18N.t('全部不适用') : I18N.t('高于目标等级'))) + '"><small>' + (st.inTarget ? I18N.t('不适用') : I18N.t('高于目标')) + '</small></button></td>';
           return;
         }
-        html += '<td><button type="button" class="hc ' + heatClass(st.rate) + '" data-cc="' + esc(cp.name) + '|' + c.id + '" data-tip="' + I18N.t('{label}：满足 {met}/{applicable}，差 {gap} 条', { label: label, met: st.met, applicable: st.applicable, gap: st.gap }) + '" aria-label="' + I18N.t('{label}，满足 {met}/{applicable}', { label: label, met: st.met, applicable: st.applicable }) + '"><b>' + st.met + '/' + st.applicable + '</b><small>' + pct(st.rate) + '</small></button></td>';
+        html += '<td><button type="button" class="hc ' + heatClass(st.rate) + '" data-cc="' + esc(cp.name) + '|' + c.id + '" data-tip="' + esc(I18N.t('{label}：满足 {met}/{applicable}，差 {gap} 条', { label: rawLabel, met: st.met, applicable: st.applicable, gap: st.gap })) + '" aria-label="' + esc(I18N.t('{label}，满足 {met}/{applicable}', { label: rawLabel, met: st.met, applicable: st.applicable })) + '"><b>' + st.met + '/' + st.applicable + '</b><small>' + pct(st.rate) + '</small></button></td>';
       });
       html += '<td class="tot"><b>' + pct(tot.rate) + '</b><small>' + I18N.t('差 {n} 条', { n: tot.gap }) + '</small></td></tr>';
     });
@@ -271,18 +272,28 @@
   }
 
   /* ---------- 要求条目 ---------- */
+  function reqPreviewHtml(it) {
+    if (!it || !(it.evidence || it.owner || it.due)) return '';
+    return '<div class="req-meta-preview">' +
+      (it.evidence ? '<span>' + IC('edit', 'ti-xs') + esc(it.evidence.replace(/\s+/g, ' ')) + '</span>' : '') +
+      (it.owner ? '<span>' + IC('user', 'ti-xs') + esc(I18N.t('负责人') + colonSep() + it.owner) + '</span>' : '') +
+      (it.due ? '<span class="mono">' + IC('cal', 'ti-xs') + esc(it.due) + '</span>' : '') + '</div>';
+  }
   function reqRow(q, ctx) {
     var it = A.items[q.id] || {}, s = it.status || '', above = q.level > A.target;
     var has = !!(it.evidence || it.owner || it.due), pid = ctx + '-' + q.id.replace(/\./g, '_');
+    var preview = ctx === 'l' ? reqPreviewHtml(it) : '';
     return '<article class="req' + (above ? ' dim' : '') + '" data-id="' + q.id + '">' +
-      '<div class="req-head"><span class="rid">' + q.id + '</span><span class="lv" title="' + I18N.t('最低等级') + '">L' + q.level + '</span><span class="tag" title="' + I18N.t('落点组件') + '">' + esc(I18N.t(q.component)) + '</span>' +
+      '<div class="req-main"><div class="req-body">' +
+      '<div class="req-head"><span class="rid">' + q.id + '</span><span class="lv' + (q.level === 1 ? ' l1' : '') + '" title="' + I18N.t('最低等级') + '">L' + q.level + '</span><span class="tag" title="' + I18N.t('落点组件') + '">' + esc(I18N.t(q.component)) + '</span>' +
+      (q.applies ? '<span class="tag cond-tag" tabindex="0" data-tip="' + esc(I18N.t('本条适用于{applies}', { applies: I18N.t(q.applies) })) + '">' + IC('cond', 'ti-xs') + I18N.t('按条件适用') + '</span>' : '') +
       (above ? '<span class="tag">' + I18N.t('高于目标等级') + '</span>' : '') + '</div>' +
-      '<p class="req-text">' + esc(I18N.t(q.text)) + '</p>' +
-      '<div class="status" role="radiogroup" aria-label="' + q.id + ' ' + I18N.t('的状态') + '">' +
+      '<p class="req-text">' + esc(I18N.t(q.text)) + '</p>' + preview + '</div>' +
+      '<div class="status" role="group" aria-label="' + q.id + ' ' + I18N.t('的状态') + '">' +
       BTNS.map(function (b) {
-        return '<button type="button" role="radio" aria-checked="' + (s === b.code) + '" data-set="' + b.code + '"><i class="dot ' + b.cls + '"></i>' + I18N.t(b.label) + '</button>';
-      }).join('') + '</div>' +
-      '<details class="req-more"' + (has ? ' open' : '') + '><summary class="' + (has ? 'has-note' : '') + '">' + (has ? I18N.t('证据与跟踪（已填写）') : I18N.t('证据与跟踪')) + '</summary>' +
+        return '<button type="button" aria-pressed="' + (s === b.code) + '" data-set="' + b.code + '"><i class="dot ' + b.cls + '"></i>' + I18N.t(b.label) + '</button>';
+      }).join('') + '</div></div>' +
+      '<details class="req-more"' + (has && ctx === 'd' ? ' open' : '') + '><summary class="' + (has ? 'has-note' : '') + '">' + (has ? I18N.t('证据与跟踪（已填写）') : I18N.t('证据与跟踪')) + '</summary>' +
       '<div class="grid"><label class="full" for="' + pid + '-ev">' + I18N.t('证据与说明') + '<textarea id="' + pid + '-ev" data-f="evidence" rows="3" maxlength="4000" placeholder="' + I18N.t('例如：网关已按目标域名绑定凭证，配置见 …') + '">' + esc(it.evidence || '') + '</textarea></label>' +
       '<label for="' + pid + '-ow">' + I18N.t('负责人') + '<input type="text" id="' + pid + '-ow" data-f="owner" maxlength="80" value="' + esc(it.owner || '') + '"></label>' +
       '<label for="' + pid + '-du">' + I18N.t('计划完成') + '<input type="text" id="' + pid + '-du" data-f="due" maxlength="20" placeholder="' + I18N.t('如 2026-12') + '" value="' + esc(it.due || '') + '"></label></div></details>' +
@@ -330,10 +341,13 @@
     return (COMPREQ[drawer.comp] || []).filter(function (q) { return q.chapter === drawer.ch && (!UI.inTargetOnly || q.level <= A.target); });
   }
   function openDrawer(spec, focusReq) {
+    var wasOpen = !!drawer;
     drawer = spec;
-    lastFocus = document.activeElement;
+    if (!wasOpen) lastFocus = document.activeElement;
+    hideTip();
     var root = $('#drawer-root');
-    $$('header.app-bar, main').forEach(function (x) { x.inert = true; });
+    document.body.classList.add('drawer-open');
+    $$('header.app-bar, main, footer.app-footer').forEach(function (x) { x.inert = true; });
     root.innerHTML = '<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-title"><header id="dr-head"></header><div class="body" id="dr-body"></div></aside>';
     renderDrawerHead();
     $('#dr-body').innerHTML = drawerReqs().map(function (q) { return reqRow(q, 'd'); }).join('');
@@ -347,20 +361,21 @@
       var sec = SEC[drawer.sec], c = CHAP[sec.chapter];
       title = sec.id + ' ' + esc(I18N.t(sec.name));
       sub = c.id + ' ' + esc(I18N.t(c.name));
-      if (sec.applies) extra += '<div class="cond">' + esc(I18N.t('本节适用于{applies}。不具备该能力时整节记为不适用。', { applies: I18N.t(sec.applies) })) + '</div>';
-      extra += '<div class="actions"><button type="button" class="btn sm" data-secset="na">' + I18N.t('整节标为不适用') + '</button><button type="button" class="btn sm ghost" data-secset="">' + I18N.t('清空本节状态') + '</button></div>';
+      if (sec.applies) extra += '<div class="cond">' + IC('info', 'ti-sm') + '<span>' + esc(I18N.t('本节适用于{applies}。不具备该能力时整节记为不适用。', { applies: I18N.t(sec.applies) })) + '</span></div>';
+      extra += '<div class="actions">' + (sec.applies ? '<button type="button" class="btn sm" data-secset="na">' + I18N.t('整节标为不适用') + '</button>' : '') + '<button type="button" class="btn sm ghost" data-secset="">' + IC('trash', 'ti-sm') + I18N.t('清空本节状态') + '</button></div>';
     } else {
       var ch = CHAP[drawer.ch];
       title = esc(I18N.t(drawer.comp)) + ' · ' + ch.id + ' ' + esc(I18N.t(ch.name));
       sub = esc(I18N.t('落点为{comp}、属于 {ch} 的要求', { comp: I18N.t(drawer.comp), ch: ch.id }));
     }
-    $('#dr-head').innerHTML = '<div class="row"><h2 id="dr-title">' + title + '</h2><button type="button" class="btn sm" id="dr-close" data-close aria-label="' + I18N.t('关闭') + '">' + I18N.t('关闭') + '</button></div>' +
+    $('#dr-head').innerHTML = '<div class="row"><h2 id="dr-title">' + title + '</h2><button type="button" class="btn sm" id="dr-close" data-close aria-label="' + I18N.t('关闭') + '">' + IC('close', 'ti-sm') + I18N.t('关闭') + '</button></div>' +
       '<div class="note">' + I18N.t('{sub} · 目标内满足 {met}/{applicable} · 达成 {level}', { sub: sub, met: ss.met, applicable: ss.applicable, level: esc(LN(ss.achieved)) }) + '</div>' + stackBar(ss) + extra;
   }
   function closeDrawer() {
     drawer = null;
     $('#drawer-root').innerHTML = '';
-    $$('header.app-bar, main').forEach(function (x) { x.inert = false; });
+    document.body.classList.remove('drawer-open');
+    $$('header.app-bar, main, footer.app-footer').forEach(function (x) { x.inert = false; });
     if (current === 'items') renderItemsList();
     if (current === 'results') renderResults();
     var lf = lastFocus;
@@ -391,8 +406,8 @@
     var opts = function (list, val) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
     $('#p-items').innerHTML =
       '<div class="page-head"><div class="t"><h2>' + I18N.t('逐条评估') + '</h2><div class="sub">' + I18N.t('标记状态，填写证据、负责人和计划完成时间。修改会自动保存在本浏览器。') + '</div></div></div>' +
-      '<div class="toolbar">' +
-      '<label for="f-q" class="sr">' + I18N.t('搜索') + '</label><input type="search" id="f-q" placeholder="' + I18N.t('搜索编号或要求内容') + '" value="' + esc(UI.q) + '" style="min-width:240px">' +
+      '<div class="toolbar filter-bar">' +
+      '<label for="f-q" class="sr">' + I18N.t('搜索') + '</label><span class="search-wrap">' + IC('search', 'ti-sm') + '<input type="search" id="f-q" placeholder="' + I18N.t('搜索编号或要求内容') + '" value="' + esc(UI.q) + '"></span>' +
       '<label for="f-ch" class="sr">' + I18N.t('章') + '</label><select id="f-ch">' + opts([['', I18N.t('全部章')]].concat(B.chapters.map(function (c) { return [c.id, c.id + ' ' + I18N.t(c.name)]; })), UI.fch) + '</select>' +
       '<label for="f-comp" class="sr">' + I18N.t('落点组件') + '</label><select id="f-comp">' + opts([['', I18N.t('全部组件')]].concat(B.components.map(function (c) { return [c.name, I18N.t(c.name)]; })), UI.fcomp) + '</select>' +
       '<label for="f-lv" class="sr">' + I18N.t('最低等级') + '</label><select id="f-lv">' + opts([['', I18N.t('全部等级')], ['1', 'L1'], ['2', 'L2'], ['3', 'L3']], UI.flv) + '</select>' +
@@ -402,21 +417,7 @@
     renderItemsList();
   }
   function filtered() {
-    var q = UI.q.trim().toLowerCase();
-    return REQ.filter(function (r) {
-      var s = S.statusOf(A.items, r.id);
-      if (UI.inTarget && r.level > A.target) return false;
-      if (UI.fch && r.chapter !== UI.fch) return false;
-      if (UI.fcomp && r.component !== UI.fcomp) return false;
-      if (UI.flv && r.level !== +UI.flv) return false;
-      if (UI.fst) {
-        if (UI.fst === 'none' && s) return false;
-        if (UI.fst === 'gap' && (r.level > A.target || s === 'met' || s === 'na')) return false;
-        if (['met', 'partial', 'unmet', 'na'].indexOf(UI.fst) >= 0 && s !== UI.fst) return false;
-      }
-      if (q && (r.id.toLowerCase().indexOf(q) < 0 && r.text.toLowerCase().indexOf(q) < 0)) return false;
-      return true;
-    });
+    return ST.filterRequirements(REQ, A.items, A.target, UI, S, { t: I18N.t, sections: SEC });
   }
   function renderItemsList() {
     var list = filtered(), html = '', lastSec = null;
@@ -424,8 +425,8 @@
       if (q.section !== lastSec) {
         lastSec = q.section;
         var sec = SEC[q.section];
-        html += '<div class="sec-head"><h3>' + sec.id + ' ' + esc(I18N.t(sec.name)) + '</h3>' + (sec.applies ? '<span class="cond">' + esc(I18N.t('本节适用于{applies}', { applies: I18N.t(sec.applies) })) + '</span>' : '') +
-          '<button type="button" class="btn sm ghost" data-open-sec="' + sec.id + '" style="margin-left:auto">' + I18N.t('在侧栏打开本节') + '</button></div>';
+        html += '<div class="sec-head"><h3>' + sec.id + ' ' + esc(I18N.t(sec.name)) + '</h3>' + (sec.applies ? '<span class="cond">' + IC('cond', 'ti-xs') + esc(I18N.t('本节适用于{applies}', { applies: I18N.t(sec.applies) })) + '</span>' : '') +
+          '<button type="button" class="btn sm ghost" data-open-sec="' + sec.id + '" style="margin-left:auto">' + IC('panel', 'ti-sm') + I18N.t('在侧栏打开本节') + '</button></div>';
       }
       html += reqRow(q, 'l');
     });
@@ -446,7 +447,7 @@
     return { surface: g('surface'), ink: g('ink'), ink2: g('ink2'), muted: g('muted'), grid: g('grid'), axis: g('axis'), s1: g('s1'), s1light: g('s1light'), s1dark: g('s1dark'), compare: g('compare'), good: g('good'), warning: g('warning'), critical: g('critical'), neutral: g('neutral') };
   }
   function chartSpecs() {
-    var t = A.target, cmp = !!CMP, cl = CMP ? I18N.t('对比：') + CMP.label : '';
+    var t = A.target, cmp = !!CMP, cl = CMP ? I18N.t('对比：') + cmpLabel() : '';
     var chAxes = B.chapters.map(function (c) {
       var st = S.stats(CHREQ[c.id], A.items, t), cs = CMP ? S.stats(CHREQ[c.id], CMP.items, t) : null;
       return { code: c.id, label: I18N.t(c.name), value: st.rate, compare: cs ? cs.rate : null, st: st, cs: cs,
@@ -458,7 +459,7 @@
         tip: I18N.t('{name}：满足率 {rate}（{met}/{applicable}），达成 {level}', { name: I18N.t(cp.name), rate: pct(st.rate), met: st.met, applicable: st.applicable, level: LN(st.achieved) }) + (cs ? I18N.t('；对比 {rate}', { rate: pct(cs.rate) }) : '') };
     });
     var mRows = chAxes.map(function (a) {
-      return { code: a.code, name: a.label, achieved: a.st.achieved, gap: a.st.gap, rate: a.st.rate, compare: a.cs ? a.cs.rate : null, compareAchieved: a.cs ? a.cs.achieved : null, tip: a.tip };
+      return { code: a.code, name: a.label, achieved: a.st.achieved, maxLevel: a.st.maxLevel, maxApp: a.st.maxApplicableLevel, gap: a.st.gap, rate: a.st.rate, compare: a.cs ? a.cs.rate : null, compareAchieved: a.cs ? a.cs.achieved : null, tip: a.tip };
     });
     var gRows = cpAxes.map(function (a) { return { label: a.label, unmet: a.st.unmet, partial: a.st.partial, none: a.st.none, total: a.st.gap }; })
       .sort(function (x, y) { return y.total - x.total; });
@@ -475,12 +476,13 @@
   function ladder(achieved, t) {
     var steps = [[I18N.t('未达 L1'), I18N.t('起点')], ['L1', I18N.t('底线')], ['L2', I18N.t('标准')], ['L3', I18N.t('增强')]];
     var html = '<div class="ladder" role="img" aria-label="' + esc(I18N.t('当前{level}，目标 L{t}', { level: LN(achieved), t: t })) + '">';
-    if (achieved > 0) html += '<span class="fill" style="left:12.5%;width:' + (achieved * 25) + '%"></span>';
-    if (achieved < t) html += '<span class="gapline" style="left:' + (12.5 + achieved * 25) + '%;width:' + ((t - achieved) * 25) + '%"></span>';
+    if (achieved != null && achieved > 0) html += '<span class="fill" style="left:12.5%;width:' + (achieved * 25) + '%"></span>';
+    if (achieved != null && achieved < t) html += '<span class="gapline" style="left:' + (12.5 + achieved * 25) + '%;width:' + ((t - achieved) * 25) + '%"></span>';
     steps.forEach(function (s, i) {
-      var cls = 'step' + (i <= achieved ? ' reached' : '') + (i === achieved ? ' current' : '') + (i === t ? ' target' : '');
-      var flag = i === achieved && i === t ? I18N.t('当前 · 已达标') : i === achieved ? I18N.t('当前') : i === t ? I18N.t('目标') : '';
-      var sub = s[1] + (i > achieved ? ' · ' + I18N.t('差 {n} 条', { n: S.stats(REQ, A.items, i).gap }) : '');
+      var cls = 'step' + (achieved != null && i <= achieved ? ' reached' : '') + (achieved != null && i === achieved ? ' current' : '') + (i === t ? ' target' : '');
+      var flag = achieved != null && i === achieved && i === t ? I18N.t('当前 · 已达标') : achieved != null && i === achieved ? I18N.t('当前') : i === t ? I18N.t('目标') : '';
+      var si = i > 0 ? S.stats(REQ, A.items, i) : null;
+      var sub = s[1] + (achieved != null && i > achieved ? ' · ' + (si && si.gap === 0 && si.applicableAtTarget === 0 ? I18N.t('无适用要求') : I18N.t('差 {n} 条', { n: si ? si.gap : 0 })) : '');
       html += '<div class="' + cls + '">' + (flag ? '<span class="flag">' + flag + '</span>' : '') + '<span class="node"></span><span class="lbl">' + s[0] + '<small>' + sub + '</small></span></div>';
     });
     return html + '</div>';
@@ -492,32 +494,44 @@
     var m = A.meta;
     var meta = [m.org || I18N.t('未填写评估对象'), m.date ? I18N.t('评估日期 {date}', { date: m.date }) : '', m.assessor ? I18N.t('评估人 {name}', { name: m.assessor }) : '', I18N.t('目标 L{t} {level}', { t: t, level: LL(t) })].filter(Boolean).map(esc).join(' · ');
     var html = '<div class="page-head"><div class="t"><h2>' + I18N.t('评估报告') + '</h2><div class="sub">' + meta + '</div></div><div class="tools no-print">' +
-      (CMP ? '<span class="chip">' + I18N.t('对比：') + esc(CMP.label) + '</span>' : '') +
-      '<button type="button" class="btn" id="exXlsx2">' + ICON.down + I18N.t('导出 Excel') + '</button>' +
-      (window.top === window.self ? '<button type="button" class="btn" id="printBtn">' + I18N.t('打印或存为 PDF') + '</button>' : '') + '</div></div>';
+      (CMP ? '<span class="chip accent">' + IC('compare', 'ti-xs') + I18N.t('对比：') + esc(cmpLabel()) + '</span>' : '') +
+      '<button type="button" class="btn primary" id="exXlsx2">' + IC('sheet', 'ti-sm') + I18N.t('导出 Excel') + '</button>' +
+      (window.top === window.self ? '<button type="button" class="btn" id="printBtn">' + IC('print', 'ti-sm') + I18N.t('打印或存为 PDF') + '</button>' : '') + '</div></div>';
 
     // 结论：成熟度阶梯 + 等级达成
     var insight;
-    if (all.achieved < t) {
-      var next = all.achieved + 1, ng = S.stats(REQ, A.items, next).gap;
-      insight = I18N.t('再满足 <b>{ng}</b> 条要求即可达到 <b>L{next}</b>', { ng: ng, next: next }) + (next < t ? I18N.t('；距目标 L{t} 共差 <b>{gap}</b> 条', { t: t, gap: all.gap }) : '') + (all.none ? I18N.t('。目标内还有 {none} 条未评估，评估完成前结论可能变化。', { none: all.none }) : I18N.t('。'));
+    if (all.achieved == null) {
+      insight = I18N.t('无适用要求');
+    } else if (all.achieved < t) {
+      var next = all.achieved + 1;
+      while (next <= t && S.stats(REQ, A.items, next).gap === 0 && S.stats(REQ, A.items, next).applicableAtTarget === 0) next++;
+      var ng = next <= t ? S.stats(REQ, A.items, next).gap : 0;
+      if (next > t || ng === 0) {
+        insight = I18N.t('目标等级内没有差距。') + ' ' + I18N.t('当前达成 · 目标 L{t} {level}', { t: t, level: LL(t) }) + '（<b>' + esc(LN(all.achieved)) + '</b>）。';
+      } else {
+        insight = I18N.t('再满足 <b>{ng}</b> 条要求即可达到 <b>L{next}</b>', { ng: ng, next: next }) + (next < t ? I18N.t('；距目标 L{t} 共差 <b>{gap}</b> 条', { t: t, gap: all.gap }) : '') + (all.none ? I18N.t('。目标内还有 {none} 条未评估，评估完成前结论可能变化。', { none: all.none }) : I18N.t('。'));
+      }
     } else {
-      insight = I18N.t('已达到目标等级 <b>L{t}</b>', { t: t }) + (all.achieved > t ? I18N.t('，当前达成 <b>{level}</b>。', { level: LN(all.achieved) }) : I18N.t('。')) + (all.achieved < 3 ? I18N.t('继续满足 {n} 条要求可达到 L{next}。', { n: S.stats(REQ, A.items, all.achieved + 1).gap, next: all.achieved + 1 }) : '');
+      var nextUp = all.achieved < 3 ? S.stats(REQ, A.items, all.achieved + 1) : null;
+      insight = I18N.t('已达到目标等级 <b>L{t}</b>', { t: t }) + (all.achieved > t ? I18N.t('，当前达成 <b>{level}</b>。', { level: LN(all.achieved) }) : I18N.t('。')) + (nextUp && nextUp.gap > 0 ? I18N.t('继续满足 {n} 条要求可达到 L{next}。', { n: nextUp.gap, next: all.achieved + 1 }) : '');
     }
     // 第一行：四项指标
     var delta = cmpAll && all.rate != null && cmpAll.rate != null ? Math.round((all.rate - cmpAll.rate) * 100) : null;
-    var lvSegs = [1, 2, 3].map(function (L) { return '<i class="' + (L <= all.achieved ? 'on' : 'off') + (L === t ? ' tgt' : '') + '" title="L' + L + ' ' + LL(L) + '"></i>'; }).join('');
-    html += '<div class="kpis kpis4">' +
+    var lvSegs = [1, 2, 3].map(function (L) { return '<i class="' + (all.achieved != null && L <= all.achieved ? 'on' : 'off') + (L === t ? ' tgt' : '') + '" title="L' + L + ' ' + LL(L) + '"></i>'; }).join('');
+    html += '<div class="posture-strip">' +
       '<div class="kpi lvl-kpi"><span class="l">' + I18N.t('成熟度') + '<span class="chip">' + I18N.t('目标 L{t}', { t: t }) + '</span></span>' +
       '<span class="v">' + esc(LN(all.achieved)) + '</span><div class="lvbar" role="img" aria-label="' + esc(I18N.t('已达到 {level}，目标 L{t}', { level: LN(all.achieved), t: t })) + '">' + lvSegs + '</div>' +
       '<span class="s">' + I18N.t('当前达成 · 目标 L{t} {level}', { t: t, level: LL(t) }) + '</span>' +
-      (cmpAll ? '<span class="s muted">' + I18N.t('对比时 {level}', { level: esc(LN(cmpAll.achieved)) }) + '</span>' : '<span class="s muted">' + I18N.t('该级及以下的适用要求全部满足才算达到') + '</span>') + '</div>' +
+      (t > 1 && all.l1Gap > 0 ? '<span class="s down">' + I18N.t('L1 底线仍差 {n} 条', { n: all.l1Gap }) + '</span>' : (cmpAll ? '<span class="s muted">' + I18N.t('对比时 {level}', { level: esc(LN(cmpAll.achieved)) }) + '</span>' : '<span class="s muted">' + I18N.t('该级及以下的适用要求全部满足才算达到') + '</span>')) + '</div>' +
       '<div class="kpi"><span class="l">' + I18N.t('目标内满足率') + '</span>' +
       '<span class="v num">' + (all.rate == null ? '—' : Math.round(all.rate * 100) + '<small>%</small>') + '</span><div class="meter"><i style="width:' + ((all.rate || 0) * 100).toFixed(1) + '%"></i></div>' +
-      '<span class="s">' + I18N.t('{met} / {applicable} 条适用要求已满足', { met: all.met, applicable: all.applicable }) + '</span>' + (delta != null ? '<span class="s ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? I18N.t('较对比提升 {n} 个百分点', { n: Math.abs(delta) }) : I18N.t('较对比下降 {n} 个百分点', { n: Math.abs(delta) })) + '</span>' : '') + '</div>' +
+      '<span class="s">' + I18N.t('{met} / {applicable} 条适用要求已满足', { met: all.met, applicable: all.applicable }) + '</span>' +
+      (all.met > 0 ? '<span class="s muted">' + I18N.t('已填证据 {ev}/{met} 条', { ev: all.metWithEvidence, met: all.met }) + '</span>' : '') +
+      (delta != null ? '<span class="s ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? I18N.t('较对比提升 {n} 个百分点', { n: Math.abs(delta) }) : I18N.t('较对比下降 {n} 个百分点', { n: Math.abs(delta) })) + '</span>' : '') + '</div>' +
       '<div class="kpi"><span class="l">' + I18N.t('差距条目') + '</span><span class="v num">' + all.gap + '<small>' + I18N.t('条') + '</small></span>' +
       stackBar({ met: 0, partial: all.partial, unmet: all.unmet, none: all.none, na: 0 }) +
       '<span class="s">' + I18N.t('未满足 {unmet} · 部分满足 {partial} · 未评估 {none}', { unmet: all.unmet, partial: all.partial, none: all.none }) + '</span>' +
+      (all.na > 0 ? '<span class="s ' + (all.naRatio >= 0.2 ? 'down' : 'muted') + '">' + I18N.t('不适用占比 {rate}（{na}/{total}）', { rate: pct(all.naRatio), na: all.na, total: all.inTarget }) + '</span>' : '') +
       (cmpAll ? '<span class="s muted">' + (all.gap <= cmpAll.gap ? I18N.t('较对比减少 {n} 条', { n: Math.abs(all.gap - cmpAll.gap) }) : I18N.t('较对比增加 {n} 条', { n: Math.abs(all.gap - cmpAll.gap) })) + '</span>' : '') + '</div>' +
       '<div class="kpi"><span class="l">' + I18N.t('评估进度') + '</span><span class="v num">' + Math.round(done / REQ.length * 100) + '<small>%</small></span><div class="meter"><i style="width:' + (done / REQ.length * 100).toFixed(1) + '%"></i></div>' +
       '<span class="s">' + I18N.t('{done} / {total} 条已评估', { done: done, total: REQ.length }) + '</span><span class="s muted">' + I18N.t('目标内未评估 {n} 条', { n: all.none }) + '</span></div></div>';
@@ -526,13 +540,12 @@
     html += '<div class="rep-top"><section class="card hero"><div class="card-head"><div class="t"><h3>' + I18N.t('等级达成') + '</h3><p>' + I18N.t('L1、L2、L3 逐级累积，阶梯上标出当前位置和目标') + '</p></div></div>' +
       ladder(all.achieved, t) + '<p class="insight">' + insight + '</p><div class="lvl-rows">' +
       levelStats().map(function (x) {
-        var st = x.st;
+        var st = x.st, ok = all.achieved != null && all.achieved >= x.L;
+        var noApp = st.applicable === 0 || (st.gap === 0 && st.applicableAtTarget === 0);
         return '<div class="lvl-row"><span class="n">L' + x.L + '<small>' + LL(x.L) + '</small></span>' + stackBar(st) +
-          '<span class="v' + (st.gap === 0 ? ' ok' : '') + '">' + (st.gap === 0 ? I18N.t('已达到') : st.met + ' / ' + st.applicable) + '</span></div>';
+          '<span class="v' + (ok ? ' ok' : '') + '">' + (noApp ? '—' : (ok ? I18N.t('已达到') : st.met + ' / ' + st.applicable)) + '</span></div>';
       }).join('') + '</div>' + legendStatus(false) + '</section>';
-    var sev = { unmet: 0, partial: 1, '': 2 };
-    var gaps = REQ.filter(function (q) { var s = S.statusOf(A.items, q.id); return q.level <= t && s !== 'met' && s !== 'na'; })
-      .sort(function (a, b) { return a.level - b.level || sev[S.statusOf(A.items, a.id)] - sev[S.statusOf(A.items, b.id)] || REQ.indexOf(a) - REQ.indexOf(b); });
+    var gaps = ST.sortGaps(REQ, A.items, t, ORDER, S);
     html += '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('优先处理') + '</h3><p>' + I18N.t('目标等级内尚未满足的要求，L1 与未满足排在前面') + '</p></div>' + (gaps.length ? '<button type="button" class="linkish more no-print" data-jump="gaplist">' + I18N.t('完整差距清单 →') + '</button>' : '') + '</div>' +
       (gaps.length ? '<div class="prio">' + gaps.slice(0, 6).map(function (q) {
         var it = A.items[q.id] || {};
@@ -541,7 +554,7 @@
       }).join('') + '</div><div class="prio-foot">' + I18N.t('共 {total} 条，按等级、状态排序后的前 {n} 条。', { total: gaps.length, n: Math.min(6, gaps.length) }) + '</div>' : '<div class="empty">' + I18N.t('目标等级内没有差距。') + '</div>') + '</section></div>';
 
     // 图表
-    var acts = function (k) { return '<button type="button" class="btn sm" data-dl="' + k + ':png">PNG</button><button type="button" class="btn sm" data-dl="' + k + ':svg">SVG</button>'; };
+    var acts = function (k) { return '<button type="button" class="btn sm" data-dl="' + k + ':png">' + IC('download', 'ti-xs') + 'PNG</button><button type="button" class="btn sm" data-dl="' + k + ':svg">' + IC('download', 'ti-xs') + 'SVG</button>'; };
     html += '<div class="grid2">' +
       '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('满足率雷达') + '</h3><p>' + I18N.t('目标等级 L{t} 内，各维度已满足的适用要求占比', { t: t }) + '</p></div><div class="acts no-print">' +
       '<div class="seg" role="group" aria-label="' + I18N.t('雷达维度') + '"><button type="button" data-radar="ch" aria-pressed="' + (UI.radar !== 'comp') + '">' + I18N.t('按章') + '</button><button type="button" data-radar="comp" aria-pressed="' + (UI.radar === 'comp') + '">' + I18N.t('按组件') + '</button></div>' + acts('radar') + '</div></div>' +
@@ -550,7 +563,7 @@
       '<div class="chart" id="ch-maturity">' + CH.svg(specs.maturity.build(P), specs.maturity.title) + '</div></section></div>';
     var row = function (name, a) {
       var st = a.st;
-      return '<tr><td>' + esc(name) + '</td><td class="n">' + st.met + ' / ' + st.applicable + '</td><td class="n">' + st.partial + '</td><td class="n">' + st.unmet + '</td><td class="n">' + st.none + '</td><td class="n">' + st.na + '</td><td class="n"><b>' + pct(st.rate) + '</b></td><td>' + levelChip(st.achieved) + '</td>' + (CMP ? '<td class="n">' + pct(a.cs.rate) + '</td>' : '') + '</tr>';
+      return '<tr><td>' + esc(name) + '</td><td class="n">' + st.met + ' / ' + st.applicable + '</td><td class="n">' + st.partial + '</td><td class="n">' + st.unmet + '</td><td class="n">' + st.none + '</td><td class="n">' + st.na + '</td><td class="n"><b>' + pct(st.rate) + '</b></td><td>' + levelChip(st.achieved, st.maxLevel) + '</td>' + (CMP ? '<td class="n">' + pct(a.cs.rate) + '</td>' : '') + '</tr>';
     };
     html += '<div class="grid2">' +
       '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('差距分布') + '</h3><p>' + I18N.t('目标等级内尚未满足的要求，按落点组件和状态拆分') + '</p></div><div class="acts no-print">' + acts('gapdist') + '</div></div>' +
@@ -564,7 +577,7 @@
         gaps.map(function (q, i) {
           var it = A.items[q.id] || {};
           return '<tr' + (i >= GAP_PREVIEW ? ' class="extra"' : '') + '><td><button type="button" class="linkish" data-open-req="' + q.id + '">' + q.id + '</button></td><td>' + esc(I18N.t(q.text)) + '</td><td><span class="lv">L' + q.level + '</span></td><td>' + esc(I18N.t(q.component)) + '</td><td><span class="st"><i class="dot ' + DOTCLS[it.status || ''] + '"></i>' + STL(it.status) + '</span></td><td>' + esc(it.owner || '') + '</td><td>' + esc(it.due || '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' + (gaps.length > GAP_PREVIEW ? '<div class="more-row no-print"><button type="button" class="btn" data-gapall="1">' + (UI_GAPALL ? I18N.t('收起，只看前 {n} 条', { n: GAP_PREVIEW }) : I18N.t('显示全部 {n} 条', { n: gaps.length })) + '</button></div>' : '') : '<div class="empty">' + I18N.t('目标等级内没有差距，已经达到 L{t}。', { t: t }) + '</div>') + '</section>';
+        }).join('') + '</tbody></table></div>' + (gaps.length > GAP_PREVIEW ? '<div class="more-row no-print"><button type="button" class="btn" data-gapall="1">' + (UI_GAPALL ? I18N.t('收起，只看前 {n} 条', { n: GAP_PREVIEW }) : I18N.t('显示全部 {n} 条', { n: gaps.length })) + '</button></div>' : '') : '<div class="empty">' + (all.applicable ? (all.achieved != null && all.achieved >= t ? I18N.t('目标等级内没有差距，已经达到 L{t}。', { t: t }) : I18N.t('目标等级内没有差距。')) : I18N.t('无适用要求')) + '</div>') + '</section>';
     $('#p-results').innerHTML = html;
   }
   function downloadChart(key, fmt) {
@@ -572,7 +585,7 @@
     var head = {
       eyebrow: I18N.t(B.title) + ' v' + B.version,
       title: sp.title,
-      subtitle: I18N.t('{org} · 目标等级 L{t} · 评估日期 {date}', { org: A.meta.org || I18N.t('未填写评估对象'), t: A.target, date: A.meta.date || today() }) + (CMP ? I18N.t(' · 对比 {label}', { label: CMP.label }) : ''),
+      subtitle: I18N.t('{org} · 目标等级 L{t} · 评估日期 {date}', { org: A.meta.org || I18N.t('未填写评估对象'), t: A.target, date: A.meta.date || today() }) + (CMP ? I18N.t(' · 对比 {label}', { label: cmpLabel() }) : ''),
       footer: I18N.t('共 {total} 条要求 · 满足率 = 已满足 ÷ 适用要求，未评估按未满足计 · 导出于 {date}', { total: B.counts.total, date: today() })
     };
     var svg = CH.exportSvg(sp.build(CH.LIGHT), head);
@@ -584,29 +597,29 @@
   /* ---------- 数据 ---------- */
   function renderData() {
     var m = A.meta;
-    $('#p-data').innerHTML = '<div class="page-head"><div class="t"><h2>' + I18N.t('数据') + '</h2><div class="sub">' + I18N.t('评估数据只保存在这个浏览器里，不会上传。需要留档或交给别人复核时，请导出文件。') + '</div></div></div><div class="cols">' +
-      '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('评估信息') + '</h3><p>' + I18N.t('会写进导出的 Excel、报告页和图片页眉') + '</p></div></div><div class="form">' +
+    $('#p-data').innerHTML = '<div class="page-head"><div class="t"><h2>' + I18N.t('数据') + '</h2><div class="sub">' + I18N.t('评估数据只保存在这个浏览器里，不会上传。需要留档或交给别人复核时，请导出文件。') + '</div></div></div><div class="data-layout">' +
+      '<div class="data-col">' +
+      '<section class="card"><div class="card-head"><div class="t"><h3>' + IC('edit') + I18N.t('评估信息') + '</h3><p>' + I18N.t('会写进导出的 Excel、报告页和图片页眉') + '</p></div></div><div class="form">' +
       '<label for="m-org">' + I18N.t('评估对象') + '<input type="text" id="m-org" data-meta="org" maxlength="120" placeholder="' + I18N.t('组织、平台或系统名称') + '" value="' + esc(m.org) + '"></label>' +
-      '<label for="m-scope">' + I18N.t('评估范围') + '<textarea id="m-scope" data-meta="scope" maxlength="300" rows="2" placeholder="' + I18N.t('例如：生产环境的员工助手与运维 Agent') + '">' + esc(m.scope) + '</textarea></label>' +
+      '<label for="m-scope">' + I18N.t('评估范围') + '<textarea id="m-scope" data-meta="scope" maxlength="300" rows="3" placeholder="' + I18N.t('例如：生产环境的员工助手与运维 Agent') + '">' + esc(m.scope) + '</textarea></label>' +
       '<label for="m-assessor">' + I18N.t('评估人') + '<input type="text" id="m-assessor" data-meta="assessor" maxlength="80" value="' + esc(m.assessor) + '"></label>' +
       '<label for="m-date">' + I18N.t('评估日期') + '<input type="date" id="m-date" data-meta="date" value="' + esc(m.date) + '"></label></div></section>' +
-
-      '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('导出') + '</h3><p>' + I18N.t('JSON 是完整记录，可以随时导回；Excel 是离线评估表，含汇总公式和差距清单') + '</p></div></div>' +
-      '<div class="actions"><button type="button" class="btn primary" id="exJson">' + I18N.t('导出 JSON') + '</button><button type="button" class="btn" id="exXlsx">' + I18N.t('导出 Excel') + '</button><button type="button" class="btn ghost" id="exTpl">' + I18N.t('下载空白评估表') + '</button></div>' +
+      '<section class="card"><div class="card-head"><div class="t"><h3 class="danger-h">' + IC('trash') + I18N.t('重新开始') + '</h3><p>' + I18N.t('清空当前浏览器里的评估状态、证据和评估信息') + '</p></div></div>' +
+      '<div class="actions" id="resetBox"><button type="button" class="btn danger" id="resetBtn">' + IC('trash', 'ti-sm') + I18N.t('清空当前评估') + '</button></div></section>' +
+      '</div><div class="data-col">' +
+      '<section class="card"><div class="card-head"><div class="t"><h3>' + IC('download') + I18N.t('导出') + '</h3><p>' + I18N.t('JSON 是完整记录，可以随时导回；Excel 是离线评估表，含汇总公式和差距清单') + '</p></div></div>' +
+      '<div class="actions"><button type="button" class="btn primary" id="exJson">' + IC('doc', 'ti-sm') + I18N.t('导出 JSON') + '</button><button type="button" class="btn" id="exXlsx">' + IC('sheet', 'ti-sm') + I18N.t('导出 Excel') + '</button><button type="button" class="btn ghost" id="exTpl">' + IC('download', 'ti-sm') + I18N.t('下载空白评估表') + '</button></div>' +
       '<p class="note">' + I18N.t('换电脑或清理浏览器前，请先导出 JSON。') + '</p></section>' +
 
-      '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('导入') + '</h3><p>' + I18N.t('支持本工具导出的 JSON，以及离线填写的 Excel 评估表') + '</p></div></div>' +
-      '<div class="drop" id="dropMain"><span>' + I18N.t('把 .json 或 .xlsx 拖到这里') + '</span><label class="btn" for="fileMain">' + I18N.t('选择文件') + '</label><input type="file" id="fileMain" accept=".json,.xlsx" class="sr"></div>' +
+      '<section class="card"><div class="card-head"><div class="t"><h3>' + IC('upload') + I18N.t('导入') + '</h3><p>' + I18N.t('支持本工具导出的 JSON，以及离线填写的 Excel 评估表') + '</p></div></div>' +
+      '<div class="drop" id="dropMain"><span class="drop-ic">' + IC('upload') + '</span><span>' + I18N.t('把 .json 或 .xlsx 拖到这里') + '</span><label class="btn" for="fileMain">' + IC('upload', 'ti-sm') + I18N.t('选择文件') + '</label><input type="file" id="fileMain" accept=".json,.xlsx" class="sr"></div>' +
       '<p class="note">' + I18N.t('导入会替换当前评估，导入后 8 秒内可以撤销。') + '</p></section>' +
 
-      '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('对比') + '</h3><p>' + I18N.t('载入上一次的评估结果，在报告页叠加显示') + '</p></div></div>' +
-      (CMP ? '<p class="note">' + I18N.t('当前对比：') + '<b>' + esc(CMP.label) + '</b>' + (CMP.meta.date ? I18N.t('（评估日期 {date}）', { date: esc(CMP.meta.date) }) : '') + '</p>' : '') +
-      '<div class="actions"><label class="btn" for="fileCmp">' + (CMP ? I18N.t('更换对比文件') : I18N.t('载入对比文件')) + '</label><input type="file" id="fileCmp" accept=".json,.xlsx" class="sr">' +
-      (CMP ? '<button type="button" class="btn ghost" id="cmpClear">' + I18N.t('取消对比') + '</button>' : '') + '</div></section>' +
-
-      '<section class="card"><div class="card-head"><div class="t"><h3>' + I18N.t('重新开始') + '</h3><p>' + I18N.t('清空当前浏览器里的评估状态、证据和评估信息') + '</p></div></div>' +
-      '<div class="actions" id="resetBox"><button type="button" class="btn danger" id="resetBtn">' + I18N.t('清空当前评估') + '</button></div></section>' +
-      '</div>';
+      '<section class="card"><div class="card-head"><div class="t"><h3>' + IC('compare') + I18N.t('对比') + '</h3><p>' + I18N.t('载入上一次的评估结果，在报告页叠加显示') + '</p></div></div>' +
+      (CMP ? '<p class="note">' + I18N.t('当前对比：') + '<b>' + esc(cmpLabel()) + '</b>' + (CMP.meta.date ? I18N.t('（评估日期 {date}）', { date: esc(CMP.meta.date) }) : '') + '</p>' : '') +
+      '<div class="actions"><label class="btn" for="fileCmp">' + IC('upload', 'ti-sm') + (CMP ? I18N.t('更换对比文件') : I18N.t('载入对比文件')) + '</label><input type="file" id="fileCmp" accept=".json,.xlsx" class="sr">' +
+      (CMP ? '<button type="button" class="btn ghost" id="cmpClear">' + IC('close', 'ti-sm') + I18N.t('取消对比') + '</button>' : '') + '</div></section>' +
+      '</div></div>';
   }
   function importFile(file, asCompare) {
     if (!file) return;
@@ -615,17 +628,21 @@
     if (/\.json$/.test(name)) {
       p = file.text().then(function (t) { return fromObject(JSON.parse(t)); });
     } else if (/\.xlsx$/.test(name)) {
-      p = Promise.all([loadExcel(), file.arrayBuffer()]).then(function (r) {
+      p = Promise.all([loadExcel(), file.arrayBuffer(), loadAllLocales()]).then(function (r) {
         var wb = new r[0].Workbook();
         return wb.xlsx.load(r[1]).then(function () {
           var x = WB.parse(wb, B, S, { t: I18N.t, dicts: I18N.dictionaries() }), c = cleanItems(x.items);
-          return { items: c.items, meta: cleanMeta(x.meta), target: x.target, unknown: x.unknown, bad: x.badStatus, missing: x.missingCols || [] };
+          return { items: c.items, meta: cleanMeta(x.meta), target: x.target, version: x.version, unknown: x.unknown, bad: x.badStatus, missing: x.missingCols || [], tampered: x.tamperedLevels || [] };
         });
       });
     } else { toast(I18N.t('只支持 .json 和 .xlsx 文件')); return; }
     p.then(function (res) {
       var n = Object.keys(res.items).length;
-      var warn = (res.unknown.length ? I18N.t('，忽略未知编号 {n} 个', { n: res.unknown.length }) : '') + (res.bad.length ? I18N.t('，{n} 条状态无法识别', { n: res.bad.length }) : '') + (res.missing && res.missing.length ? I18N.t('，未找到这些列，未导入：{cols}', { cols: res.missing.join(I18N.t('、')) }) : '');
+      var warn = (res.unknown.length ? I18N.t('，忽略未知编号 {n} 个', { n: res.unknown.length }) : '') +
+        (res.bad.length ? I18N.t('，{n} 条状态无法识别', { n: res.bad.length }) : '') +
+        (res.missing && res.missing.length ? I18N.t('，未找到这些列，未导入：{cols}', { cols: res.missing.join(I18N.t('、')) }) : '') +
+        (res.version && res.version !== B.version ? I18N.t('，基线版本为 v{ver}（当前 v{cur}）', { ver: res.version, cur: B.version }) : '') +
+        (res.tampered && res.tampered.length ? I18N.t('，检测到 {n} 条等级与当前基线不一致，已按当前基线为准', { n: res.tampered.length }) : '');
       if (asCompare) {
         CMP = { label: file.name.replace(/\.(json|xlsx)$/i, '').slice(0, 80), items: res.items, meta: res.meta, at: new Date().toISOString() };
         store.set(KEY.c, CMP);
@@ -655,15 +672,19 @@
   }
 
   /* ---------- 说明 ---------- */
+  function diagramsUrl() {
+    var base = location.protocol === 'file:' ? '../01-standard/diagrams/index.html' : '01-standard/diagrams/';
+    return base + '?lang=' + encodeURIComponent(I18N.getLocale());
+  }
   function renderAbout() {
     var c = B.counts;
     var teloaPath = I18N.getLocale() === 'zh-CN' ? '' : 'en/';
     $('#p-about').innerHTML = '<div class="page-head"><div class="t"><h2>' + I18N.t('说明') + '</h2><div class="sub">' + I18N.t('{title} v{version}（{date}）', { title: esc(I18N.t(B.title)), version: esc(B.version), date: esc(B.date) }) + '</div></div></div>' +
       '<div class="card security-intro"><img src="assets/brand/teloa-security.webp" width="140" height="140" alt="" aria-hidden="true"><div><h3>Teloa AI Security</h3><p>' + I18N.t('Teloa AI Security 是源于 Teloa 开发实践的 AI 安全研究与开源计划，关注智能体身份、授权、执行边界与安全治理，并将设计经验整理为开放基线、参考架构和评估工具。') + '</p><p class="security-signature"><a href="https://github.com/cybermaxluo" target="_blank" rel="noopener">' + I18N.t('作者：Max Luo') + ' · @cybermaxluo</a></p></div></div>' +
       '<div class="cols about-projects"><div class="card prose"><h3>' + I18N.t('关于本项目') + '</h3><p>' + I18N.t('本项目将 Teloa 开发中的工具授权、人工审批、凭据管理、执行隔离与协作数据可见性等设计经验，整理为企业智能体身份与授权安全基线、参考架构及自评工具。基线面向各类智能体平台开放使用与评审，不依赖 Teloa 的具体实现。') + '</p><div class="about-links">' +
-      '<a href="https://github.com/teloa-ai/agent-baseline-assessor" target="_blank" rel="noopener">' + I18N.t('项目 GitHub') + '</a><a href="' + esc(docUrl()) + '" target="_blank" rel="noopener">' + I18N.t('基线文档') + '</a><a href="01-standard/diagrams/?lang=' + encodeURIComponent(I18N.getLocale()) + '" target="_blank" rel="noopener">' + I18N.t('参考架构') + '</a></div></div>' +
+      '<a href="https://github.com/teloa-ai/agent-baseline-assessor" target="_blank" rel="noopener">' + I18N.t('项目 GitHub') + IC('ext', 'ti-xs') + '</a><a href="' + esc(docUrl()) + '" target="_blank" rel="noopener">' + I18N.t('基线文档') + IC('ext', 'ti-xs') + '</a><a href="' + esc(diagramsUrl()) + '" target="_blank" rel="noopener">' + I18N.t('参考架构') + IC('ext', 'ti-xs') + '</a></div></div>' +
       '<div class="card prose"><h3>Teloa · AI-Native Team Studio</h3><p><strong>' + I18N.t('让每个人，都拥有自己的 AI 团队。') + '</strong></p><p>' + I18N.t('Teloa 是用于组建、管理和运行 AI 员工团队的 AI-Native Team Studio。为员工配置职责、知识、技能、工具、记忆与权限，让不同岗位在同一个工作平台中协作交付成果。你可以先从一个具体任务开始，再逐步建立自己的团队和工作方式。') + '</p><div class="about-links">' +
-      '<a href="https://www.teloa.ai/' + teloaPath + '" target="_blank" rel="noopener">' + I18N.t('Teloa 官网') + '</a><a href="https://github.com/teloa-ai/teloa" target="_blank" rel="noopener">Teloa GitHub</a><a href="https://docs.teloa.ai/' + teloaPath + '" target="_blank" rel="noopener">' + I18N.t('产品文档') + '</a><a href="https://market.teloa.ai/' + teloaPath + '" target="_blank" rel="noopener">' + I18N.t('资源市场') + '</a></div></div></div>' +
+      '<a href="https://teloa.dev/' + teloaPath + '" target="_blank" rel="noopener">' + I18N.t('Teloa 官网') + IC('ext', 'ti-xs') + '</a><a href="https://github.com/teloa-ai/teloa" target="_blank" rel="noopener">Teloa GitHub' + IC('ext', 'ti-xs') + '</a><a href="https://teloa.dev/docs/' + teloaPath + '" target="_blank" rel="noopener">' + I18N.t('产品文档') + IC('ext', 'ti-xs') + '</a><a href="https://teloa.dev/market/' + teloaPath + '" target="_blank" rel="noopener">' + I18N.t('资源市场') + IC('ext', 'ti-xs') + '</a></div></div></div>' +
       '<div class="security-companion"><h3>' + I18N.t('小松鼠 Teloa，加入安全团队') + '</h3><div class="security-stickers">' +
       '<figure><img src="assets/brand/teloa-security.webp" width="88" height="88" alt="" aria-hidden="true" loading="lazy"><figcaption>' + I18N.t('先核验身份') + '</figcaption></figure>' +
       '<figure><img src="assets/brand/teloa-focused.png" width="88" height="88" alt="" aria-hidden="true" loading="lazy"><figcaption>' + I18N.t('权限要收敛') + '</figcaption></figure>' +
@@ -710,20 +731,26 @@
   /* 切换语言：不刷新页面，重新套用静态文字并重绘当前视图；评估数据和自动保存不受影响 */
   /* 基线正文链接：打开当前界面语言对应的译本 */
   function docUrl() { return String(B.docUrl || '').replace('{lang}', encodeURIComponent(I18N.getLocale())); }
+  var langSeq = 0;
   function setLang(code) {
-    I18N.setLocale(code);
-    $('#langSel').value = I18N.getLocale();
-    /* 地址里带 ?lang= 时同步改掉，否则刷新后又会回到参数指定的语言 */
-    try {
-      if (/[?&]lang=/.test(location.search)) {
-        var qs = location.search.replace(/([?&])lang=[^&#]*/, '$1lang=' + encodeURIComponent(I18N.getLocale()));
-        history.replaceState(null, '', location.pathname + qs + location.hash);
-      }
-    } catch (e) { /* file:// 下部分浏览器不允许改地址，忽略 */ }
-    applyStatic();
-    renderTargetSeg();
-    renderTop();
-    renderTab();
+    var seq = ++langSeq;
+    var target = I18N.match(code) || I18N.DEFAULT;
+    return loadLocale(target).catch(function () { /* 加载失败时回退到已有词典或中文 */ }).then(function () {
+      if (seq !== langSeq) return;
+      I18N.setLocale(target);
+      $('#langSel').value = I18N.getLocale();
+      /* 地址里带 ?lang= 时同步改掉，否则刷新后又会回到参数指定的语言 */
+      try {
+        if (/[?&]lang=/.test(location.search)) {
+          var qs = location.search.replace(/([?&])lang=[^&#]*/, '$1lang=' + encodeURIComponent(I18N.getLocale()));
+          history.replaceState(null, '', location.pathname + qs + location.hash);
+        }
+      } catch (e) { /* file:// 下部分浏览器不允许改地址，忽略 */ }
+      applyStatic();
+      renderTargetSeg();
+      renderTop();
+      renderTab();
+    });
   }
 
   /* ---------- 路由与整体刷新 ---------- */
@@ -732,12 +759,15 @@
   function route() {
     var h = (location.hash || '').replace('#', '');
     current = TABS.indexOf(h) >= 0 ? h : 'matrix';
+    hideTip();
     TABS.forEach(function (t) { $('#p-' + t).hidden = t !== current; });
     $$('.tabs a').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('href') === '#' + current ? 'page' : 'false'); });
+    window.scrollTo(0, 0);
     renderTab();
   }
   function renderTab() {
     ({ matrix: renderMatrix, items: renderItems, results: renderResults, data: renderData, about: renderAbout })[current]();
+    syncMotion();
   }
   function rerender() { renderTop(); renderTab(); if (drawer) openDrawer(drawer); }
 
@@ -753,13 +783,14 @@
     if (el.dataset.openSec) { openDrawer({ sec: el.dataset.openSec }); return; }
     if (el.dataset.openReq) { openDrawer({ sec: BYID[el.dataset.openReq].section }, el.dataset.openReq); return; }
     if (el.hasAttribute('data-secset') && drawer && drawer.sec) { setSection(drawer.sec, el.getAttribute('data-secset')); return; }
-    if (el.dataset.view) { UI.view = el.dataset.view; saveUI(); renderMatrix(); return; }
+    if (el.dataset.view) { var v = el.dataset.view; UI.view = v; saveUI(); renderMatrix(); var vb = $('[data-view="' + v + '"]'); if (vb) vb.focus({ preventScroll: true }); return; }
     if (el.dataset.jump) { var tg = document.getElementById(el.dataset.jump); if (tg) { tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); var fb = tg.querySelector('h3'); if (fb) { fb.setAttribute('tabindex', '-1'); fb.focus({ preventScroll: true }); } } return; }
-    if (el.dataset.gapall) { UI_GAPALL = !UI_GAPALL; renderResults(); if (!UI_GAPALL) { var gl = document.getElementById('gaplist'); if (gl) gl.scrollIntoView({ block: 'start' }); } return; }
-    if (el.dataset.radar) { UI.radar = el.dataset.radar; saveUI(); renderResults(); return; }
+    if (el.dataset.gapall) { UI_GAPALL = !UI_GAPALL; renderResults(); if (!UI_GAPALL) { var gl = document.getElementById('gaplist'); if (gl) gl.scrollIntoView({ block: 'start' }); } var gb = $('[data-gapall="1"]'); if (gb) gb.focus({ preventScroll: true }); return; }
+    if (el.dataset.radar) { var rv = el.dataset.radar; UI.radar = rv; saveUI(); renderResults(); var rb = $('[data-radar="' + rv + '"]'); if (rb) rb.focus({ preventScroll: true }); return; }
     if (el.dataset.t) { A.target = +el.dataset.t; save(); rerender(); return; }
     if (el.dataset.dl) { var p = el.dataset.dl.split(':'); downloadChart(p[0], p[1]); return; }
     switch (el.id) {
+      case 'themeBtn': toggleTheme(); break;
       case 'exJson': saveFile(fileBase() + '.json', JSON.stringify(A, null, 2), 'application/json'); break;
       case 'exXlsx': case 'exXlsx2': exportXlsx(false); break;
       case 'exTpl': exportXlsx(true); break;
@@ -773,16 +804,21 @@
       case 'resetYes': A = blank(); save(true); rerender(); toast(I18N.t('已清空当前评估')); break;
     }
   });
+  var searchTimer = null;
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (el.dataset.f) { var r = el.closest('.req'); if (r) setField(r.dataset.id, el.dataset.f, el.value); return; }
     if (el.dataset.meta) { A.meta[el.dataset.meta] = el.value.slice(0, +el.getAttribute('maxlength') || 120); save(); renderTop(); return; }
-    if (el.id === 'f-q') { UI.q = el.value; saveUI(); renderItemsList(); }
+    if (el.id === 'f-q') {
+      UI.q = el.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { searchTimer = null; saveUI(); renderItemsList(); }, 100);
+    }
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.id === 'langSel') { setLang(el.value); return; }
-    if (el.id === 'inTargetOnly') { UI.inTargetOnly = el.checked; saveUI(); renderMatrix(); return; }
+    if (el.id === 'inTargetOnly') { UI.inTargetOnly = el.checked; saveUI(); renderMatrix(); var cb = $('#inTargetOnly'); if (cb) cb.focus({ preventScroll: true }); return; }
     var map = { 'f-ch': 'fch', 'f-comp': 'fcomp', 'f-lv': 'flv', 'f-st': 'fst' };
     if (map[el.id]) { UI[map[el.id]] = el.value; saveUI(); renderItemsList(); return; }
     if (el.id === 'f-in') { UI.inTarget = el.checked; saveUI(); renderItemsList(); return; }
@@ -790,14 +826,28 @@
     if (el.id === 'fileCmp') { importFile(el.files[0], true); el.value = ''; return; }
     if (el.dataset.f) {
       var r = el.closest('.req');
-      if (r) { var s = $('summary', r), it = A.items[r.dataset.id] || {}, has = !!(it.evidence || it.owner || it.due); s.className = has ? 'has-note' : ''; s.textContent = has ? I18N.t('证据与跟踪（已填写）') : I18N.t('证据与跟踪'); }
+      if (r) {
+        var s = $('summary', r), it = A.items[r.dataset.id] || {}, has = !!(it.evidence || it.owner || it.due);
+        s.className = has ? 'has-note' : '';
+        s.textContent = has ? I18N.t('证据与跟踪（已填写）') : I18N.t('证据与跟踪');
+        if (!r.closest('.drawer')) {
+          var body = $('.req-body', r), oldP = $('.req-meta-preview', r), nextH = reqPreviewHtml(it);
+          if (oldP) oldP.remove();
+          if (body && nextH) body.insertAdjacentHTML('beforeend', nextH);
+        }
+      }
     }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && drawer) { closeDrawer(); }
+    if (e.key === 'Escape') {
+      hideTip();
+      if (drawer) { closeDrawer(); return; }
+    }
     if (e.key === 'Tab' && drawer) {
+      var drawerEl = $('.drawer');
       var f = $$('.drawer button, .drawer textarea, .drawer input, .drawer summary').filter(function (x) { return x.getClientRects().length && !x.closest('details:not([open]) > :not(summary)'); });
       if (!f.length) return;
+      if (drawerEl && !drawerEl.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); return; }
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     }
@@ -807,14 +857,60 @@
       var d = e.target.closest && e.target.closest('#dropMain');
       if (!d) return;
       e.preventDefault();
+      if (type === 'dragleave' && e.relatedTarget && d.contains(e.relatedTarget)) return;
       d.classList.toggle('over', type === 'dragover');
       if (type === 'drop' && e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0], false);
     });
   });
-  window.addEventListener('hashchange', route);
-  window.addEventListener('storage', function (e) { if (e.key === KEY.a && e.newValue) { try { var f = fromObject(JSON.parse(e.newValue)); A.items = f.items; A.meta = Object.assign(A.meta, f.meta); A.target = f.target || A.target; rerender(); } catch (x) { /* 忽略 */ } } });
+  window.addEventListener('hashchange', function () { if (booted) route(); });
+  window.addEventListener('storage', function (e) {
+    if (!booted) return;
+    if (e.key === KEY.a) {
+      if (!e.newValue) { A = blank(); rerender(); return; }
+      try { var f = fromObject(JSON.parse(e.newValue)); A.items = f.items; A.meta = Object.assign(A.meta, f.meta); A.target = f.target || A.target; rerender(); } catch (x) { /* 忽略 */ }
+    } else if (e.key === KEY.c) {
+      if (!e.newValue) { CMP = null; rerender(); return; }
+      try { var c = JSON.parse(e.newValue); if (c && c.items) { CMP = { label: ST.str(c.label, 80) || '', items: cleanItems(c.items).items, meta: cleanMeta(c.meta), at: c.at }; rerender(); } } catch (x) { /* 忽略 */ }
+    } else if (e.key === KEY.l && e.newValue) {
+      setLang(e.newValue);
+    } else if (e.key === KEY.th) {
+      if (e.newValue === 'dark' || e.newValue === 'light') document.documentElement.setAttribute('data-theme', e.newValue);
+      else document.documentElement.removeAttribute('data-theme');
+      updateThemeBtn();
+    }
+  });
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  var reTheme = function () { if (current === 'results') renderResults(); };
+  function isDark() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    return !!(mq && mq.matches);
+  }
+  function updateThemeBtn() {
+    var btn = $('#themeBtn');
+    if (btn) {
+      btn.innerHTML = isDark() ? IC('sun') : IC('moon');
+      btn.setAttribute('aria-pressed', String(isDark()));
+    }
+  }
+  function applyTheme(t) {
+    if (t === 'dark' || t === 'light') {
+      document.documentElement.setAttribute('data-theme', t);
+      try { localStorage.setItem(KEY.th, t); } catch (e) { /* 忽略 */ }
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    updateThemeBtn();
+  }
+  function toggleTheme() { applyTheme(isDark() ? 'light' : 'dark'); }
+  (function initTheme() {
+    try {
+      var saved = localStorage.getItem(KEY.th);
+      if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
+    } catch (e) { /* 忽略 */ }
+    updateThemeBtn();
+  })();
+  var reTheme = function () { updateThemeBtn(); if (current === 'results') renderResults(); };
   if (mq && mq.addEventListener) mq.addEventListener('change', reTheme);
   new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   // 打印和存为 PDF 时一律用浅色，图表随 data-theme 重绘；结束后恢复原设置
@@ -832,12 +928,16 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) save(true); });
 
   /* ---------- 启动 ---------- */
-  $('#ver').textContent = 'v' + B.version;
-  buildLangSelect();
-  applyStatic();
-  renderTargetSeg();
-  renderTop();
-  route();
-  if (DROPPED) { save(true); toast(I18N.t('基线已修订，已移除 {n} 条当前版本 v{version} 中不存在的编号', { n: DROPPED, version: B.version })); }
-  window.__app = { get A() { return A; }, get CMP() { return CMP; }, importFile: importFile, exportXlsx: exportXlsx, downloadChart: downloadChart, chartSpecs: chartSpecs };
+  function boot() {
+    booted = true;
+    $('#ver').textContent = 'v' + B.version;
+    buildLangSelect();
+    applyStatic();
+    renderTargetSeg();
+    renderTop();
+    route();
+    if (DROPPED) { save(true); toast(I18N.t('基线已修订，已移除 {n} 条当前版本 v{version} 中不存在的编号', { n: DROPPED, version: B.version })); }
+    window.__app = { get A() { return A; }, get CMP() { return CMP; }, importFile: importFile, exportXlsx: exportXlsx, downloadChart: downloadChart, chartSpecs: chartSpecs, setLang: setLang };
+  }
+  loadLocale(I18N.getLocale()).catch(function () { /* 加载失败时回退中文继续启动 */ }).then(boot);
 })();

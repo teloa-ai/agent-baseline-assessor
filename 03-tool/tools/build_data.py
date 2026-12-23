@@ -12,11 +12,12 @@ sys.path.insert(0, os.path.dirname(__file__))
 from component_map import COMPONENTS, CHECKPOINTS, component_of, check
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOC_URL = "https://github.com/teloa-ai/agent-baseline-assessor/blob/main/01-standard/{lang}/baseline-v1.0.md"
+DOC_URL_TMPL = "https://github.com/teloa-ai/agent-baseline-assessor/blob/main/01-standard/{lang}/baseline-v{version}.md"
 
 
 def load_markdown(path):
-    raw = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
     if raw.lstrip().startswith("{"):
         j = json.loads(raw)
         def find(o):
@@ -50,9 +51,10 @@ def parse(md):
     loose = re.compile(r'^\|\s*(V\d+\.\d+\.\d+)\s*\|')
     chh = re.compile(r'^##\s+\d+、(V\d+)\s+(.+)$')
     sech = re.compile(r'^###\s+(V\d+\.\d+)\s+(.+)$')
+    item_applies = re.compile(r'^((?:V\d+\.\d+\.\d+[、,，\s]*)+)\s*适用于(.+)$')
     axis = re.compile(r'^\|\s*(行为之前|行为之中|行为之后|全周期)\s*\|\s*(V\d+)\s+[^|]+\|\s*(.+?)\s*\|\s*$')
     chapters, sections, reqs = OrderedDict(), OrderedDict(), []
-    stage = {}
+    stage, item_applies_map = {}, {}
     ch = sec = None
     want_lead = False
     for l in lines:
@@ -85,14 +87,23 @@ def parse(md):
         if sec and s.startswith("本节适用于"):
             sections[sec]["applies"] = clean(s.replace("本节适用于", "").rstrip("。"))
             continue
+        m = item_applies.match(s)
+        if m and sec:
+            cond = clean(m.group(2).rstrip("。"))
+            for rid in re.findall(r'V\d+\.\d+\.\d+', m.group(1)):
+                item_applies_map[rid] = cond
+            continue
         m = row.match(s)
         if m and sec:
             l3 = [bool(m.group(i)) for i in (3, 4, 5)]
             level = 1 if l3[0] else (2 if l3[1] else (3 if l3[2] else None))
             pos = sum(1 for r in reqs if r["section"] == sec) + 1
-            reqs.append({"id": m.group(1), "text": clean(m.group(2)), "level": level,
-                         "section": sec, "chapter": ch, "component": component_of(sec, pos),
-                         "_cum": l3})
+            item = {"id": m.group(1), "text": clean(m.group(2)), "level": level,
+                    "section": sec, "chapter": ch, "component": component_of(sec, pos),
+                    "_cum": l3}
+            if m.group(1) in item_applies_map:
+                item["applies"] = item_applies_map[m.group(1)]
+            reqs.append(item)
             continue
         m = loose.match(s)
         if m and sec:
@@ -165,6 +176,7 @@ def main():
     ap.add_argument("source")
     ap.add_argument("--version", default="1.0")
     ap.add_argument("--date", default="2026-10-07")
+    ap.add_argument("--check", action="store_true", help="仅校验源文档，不写回 data/baseline.*")
     a = ap.parse_args()
     md = load_markdown(a.source)
     title, chapters, sections, reqs = parse(md)
@@ -181,7 +193,7 @@ def main():
         "titleEn": "Enterprise Agent Identity and Authorization Security Baseline",
         "version": a.version,
         "date": a.date,
-        "docUrl": DOC_URL,
+        "docUrl": DOC_URL_TMPL.replace("{version}", a.version),
         "levels": [
             {"id": 1, "name": "L1", "label": "底线", "desc": "缺失会直接造成越权、凭证泄露或无法追责"},
             {"id": 2, "name": "L2", "label": "标准", "desc": "主流企业安全评审会要求的能力"},
@@ -194,11 +206,25 @@ def main():
         "requirements": reqs,
         "counts": {"total": len(reqs), "sections": len(sections), "L1": counts[1], "L2": counts[2], "L3": counts[3]},
     }
+    json_path = os.path.join(ROOT, "data", "baseline.json")
+    if a.check:
+        if not os.path.exists(json_path):
+            print(f"错误：缺少 {json_path}，请先运行 build_data.py 生成")
+            sys.exit(1)
+        with open(json_path, encoding="utf-8") as f:
+            existing = json.load(f)
+        if existing != data:
+            print("错误：data/baseline.json 与基线源文档不一致，请重新运行 build_data.py 生成")
+            sys.exit(1)
+        print(f"check ok: {title} v{a.version}: {len(chapters)} 章 {len(sections)} 小节 {len(reqs)} 条 "
+              f"(L1 {counts[1]} / L2 {counts[2]} / L3 {counts[3]})")
+        return
     os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
     js = json.dumps(data, ensure_ascii=False, indent=1)
-    open(os.path.join(ROOT, "data", "baseline.json"), "w", encoding="utf-8").write(js + "\n")
-    open(os.path.join(ROOT, "data", "baseline.js"), "w", encoding="utf-8").write(
-        "/* 由 tools/build_data.py 生成，请勿手改 */\nwindow.BASELINE = " + js + ";\n")
+    with open(json_path, "w", encoding="utf-8") as f:
+        f.write(js + "\n")
+    with open(os.path.join(ROOT, "data", "baseline.js"), "w", encoding="utf-8") as f:
+        f.write("/* 由 tools/build_data.py 生成，请勿手改 */\nwindow.BASELINE = " + js + ";\n")
     print(f"{title} v{a.version}: {len(chapters)} 章 {len(sections)} 小节 {len(reqs)} 条 "
           f"(L1 {counts[1]} / L2 {counts[2]} / L3 {counts[3]})")
 

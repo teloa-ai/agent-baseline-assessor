@@ -1,6 +1,13 @@
 node_modules
+_site
 .git
 .github
 tools
+docs
+i18n
 *.md
 package-lock.json
+data/baseline.json
+assets/brand/readme-hero*
+assets/brand/teloa-security-master.png
+assets/brand/README.md

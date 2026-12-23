@@ -7,6 +7,7 @@
   "scripts": {
     "build:xlsx": "node tools/build_xlsx.js",
     "build:i18n": "node tools/build_i18n.js",
+    "build:site": "node tools/build_site.js",
     "test": "node tools/selftest.js",
     "check:xlsx": "node tools/xlsx_crosscheck.js",
     "build:readme": "node tools/build_readme.js"

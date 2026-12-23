@@ -75,6 +75,9 @@
   function register(code, dict) {
     DICTS[code] = dict && typeof dict === 'object' ? dict : {};
   }
+  function hasLocale(code) {
+    return code === SOURCE || has(DICTS, code);
+  }
   function setLocale(code) {
     current = known(code) ? code : DEFAULT;
     writeStored(current);
@@ -94,6 +97,7 @@
     DEFAULT: DEFAULT,
     t: t,
     register: register,
+    hasLocale: hasLocale,
     setLocale: setLocale,
     getLocale: getLocale,
     dictionaries: dictionaries,

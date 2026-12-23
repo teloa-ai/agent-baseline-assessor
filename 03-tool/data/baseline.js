@@ -1291,7 +1291,8 @@ window.BASELINE = {
    "level": 1,
    "section": "V4.2",
    "chapter": "V4",
-   "component": "执行环境"
+   "component": "执行环境",
+   "applies": "平台托管的执行环境；在员工终端上运行的 Agent 按 V5.4 执行"
   },
   {
    "id": "V4.2.3",
@@ -1299,7 +1300,8 @@ window.BASELINE = {
    "level": 1,
    "section": "V4.2",
    "chapter": "V4",
-   "component": "下游系统"
+   "component": "下游系统",
+   "applies": "平台托管的执行环境；在员工终端上运行的 Agent 按 V5.4 执行"
   },
   {
    "id": "V4.2.4",
