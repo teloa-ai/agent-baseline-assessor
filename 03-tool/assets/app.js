@@ -250,8 +250,8 @@
   function heatTable() {
     var t = A.target;
     var html = '<div class="heat-wrap"><table class="heat"><colgroup><col class="c-name">' + B.chapters.map(function () { return '<col>'; }).join('') + '<col class="c-tot"></colgroup><thead><tr><th scope="col">' + I18N.t('落点组件') + '</th>' +
-      B.chapters.map(function (c) { return '<th scope="col"><span class="code">' + c.id + '</span>' + esc(I18N.t(c.name)) + '</th>'; }).join('') +
-      '<th scope="col" style="text-align:right;padding-right:16px">' + I18N.t('合计') + '</th></tr></thead><tbody>';
+      B.chapters.map(function (c) { var nm = I18N.t(c.name); return '<th scope="col" data-tip="' + esc(c.id + ' ' + nm) + '"><span class="code">' + c.id + '</span><span class="ch-nm">' + esc(nm) + '</span></th>'; }).join('') +
+      '<th scope="col" class="c-tot-h">' + I18N.t('合计') + '</th></tr></thead><tbody>';
     B.components.forEach(function (cp) {
       var all = COMPREQ[cp.name] || [], tot = S.stats(all, A.items, t);
       html += '<tr><th scope="row">' + esc(I18N.t(cp.name)) + '<small title="' + esc(I18N.t(cp.trust)) + '">' + esc(I18N.t(cp.trust.split(/[，；]/)[0])) + '</small></th>';
